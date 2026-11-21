@@ -1,0 +1,256 @@
+"use client";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ImagePlus, Star, Trash2 } from "lucide-react";
+import { BUCKET, revalidateSite, slugify, storagePathFromUrl } from "@/lib/admin";
+import { calculatePrice, inr } from "@/lib/pricing";
+import { supabase } from "@/lib/supabase";
+import { KARATS } from "@/lib/types";
+
+interface Opt { id: string; name: string; section_id?: string }
+interface Img { id: string; url: string; sort_order: number }
+
+const MAX_MB = 5;
+
+export default function ProductForm({ id }: { id?: string }) {
+  const router = useRouter();
+  const [sections, setSections] = useState<Opt[]>([]);
+  const [types, setTypes] = useState<Opt[]>([]);
+  const [rates, setRates] = useState<Record<number, number>>({});
+  const [images, setImages] = useState<Img[]>([]);
+  const [files, setFiles] = useState<File[]>([]);
+  const [slugTouched, setSlugTouched] = useState(Boolean(id));
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [f, setF] = useState({
+    name: "", slug: "", description: "", section_id: "", type_id: "",
+    karat: "22", weight_g: "", making_charge_pct: "10",
+    featured: false, in_stock: true, active: true,
+  });
+  const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((p) => ({ ...p, [k]: v }));
+
+  useEffect(() => {
+    (async () => {
+      const sb = supabase();
+      const [s, t, r] = await Promise.all([
+        sb.from("sections").select("id, name").order("sort_order"),
+        sb.from("jewelry_types").select("id, name, section_id").order("sort_order"),
+        sb.from("latest_gold_rates").select("karat, rate_per_gram"),
+      ]);
+      setSections((s.data ?? []) as Opt[]);
+      setTypes((t.data ?? []) as Opt[]);
+      setRates(Object.fromEntries((r.data ?? []).map((x: any) => [x.karat, Number(x.rate_per_gram)])));
+      if (id) {
+        const { data: p } = await sb.from("products").select("*").eq("id", id).single();
+        if (p) {
+          setF({
+            name: p.name, slug: p.slug, description: p.description ?? "",
+            section_id: p.section_id, type_id: p.type_id, karat: String(p.karat),
+            weight_g: String(p.weight_g), making_charge_pct: String(p.making_charge_pct),
+            featured: p.featured, in_stock: p.in_stock, active: p.active,
+          });
+          const { data: im } = await sb.from("product_images").select("id, url, sort_order").eq("product_id", id).order("sort_order");
+          setImages((im ?? []) as Img[]);
+        }
+      }
+      setLoading(false);
+    })();
+  }, [id]);
+
+  const previews = useMemo(() => files.map((x) => URL.createObjectURL(x)), [files]);
+  useEffect(() => () => previews.forEach(URL.revokeObjectURL), [previews]);
+
+  const price = calculatePrice(Number(f.weight_g) || 0, rates[Number(f.karat)] || 0, Number(f.making_charge_pct) || 0);
+  const typeChoices = types.filter((t) => t.section_id === f.section_id);
+
+  const addFiles = (list: FileList | null) => {
+    if (!list) return;
+    const ok: File[] = [];
+    for (const file of Array.from(list)) {
+      if (!file.type.startsWith("image/")) { setError(`${file.name} is not an image.`); continue; }
+      if (file.size > MAX_MB * 1024 * 1024) { setError(`${file.name} is over ${MAX_MB} MB.`); continue; }
+      ok.push(file);
+    }
+    setFiles((p) => [...p, ...ok]);
+  };
+
+  const removeImage = async (img: Img) => {
+    if (!confirm("Remove this image?")) return;
+    const sb = supabase();
+    const { error } = await sb.from("product_images").delete().eq("id", img.id);
+    if (error) return setError(error.message);
+    const path = storagePathFromUrl(img.url);
+    if (path) await sb.storage.from(BUCKET).remove([path]);
+    setImages((p) => p.filter((x) => x.id !== img.id));
+  };
+
+  const makeMain = async (img: Img) => {
+    const order = [img, ...images.filter((x) => x.id !== img.id)].map((x, i) => ({ ...x, sort_order: i }));
+    const sb = supabase();
+    const res = await Promise.all(order.map((x) => sb.from("product_images").update({ sort_order: x.sort_order }).eq("id", x.id)));
+    const failed = res.find((r) => r.error);
+    if (failed?.error) return setError(failed.error.message);
+    setImages(order);
+  };
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    if (!f.section_id || !f.type_id) return setError("Choose a section and a type.");
+    if (!(Number(f.weight_g) > 0)) return setError("Enter the weight in grams.");
+    setBusy(true);
+    const sb = supabase();
+    const row = {
+      name: f.name.trim(), slug: f.slug.trim(), description: f.description.trim() || null,
+      section_id: f.section_id, type_id: f.type_id, karat: Number(f.karat),
+      weight_g: Number(f.weight_g), making_charge_pct: Number(f.making_charge_pct) || 0,
+      featured: f.featured, in_stock: f.in_stock, active: f.active,
+    };
+
+    let productId = id;
+    if (id) {
+      const { error } = await sb.from("products").update(row).eq("id", id);
+      if (error) { setBusy(false); return setError(error.message); }
+    } else {
+      const { data, error } = await sb.from("products").insert(row).select("id").single();
+      if (error || !data) { setBusy(false); return setError(error?.message ?? "Could not save."); }
+      productId = data.id;
+    }
+
+    const failures: string[] = [];
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      const safe = file.name.toLowerCase().replace(/[^a-z0-9.]+/g, "-");
+      const path = `${row.slug}/${Date.now()}-${i}-${safe}`;
+      const up = await sb.storage.from(BUCKET).upload(path, file, { contentType: file.type });
+      if (up.error) { failures.push(`${file.name}: ${up.error.message}`); continue; }
+      const url = sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+      const ins = await sb.from("product_images").insert({ product_id: productId, url, sort_order: images.length + i });
+      if (ins.error) failures.push(`${file.name}: ${ins.error.message}`);
+    }
+
+    await revalidateSite();
+    setBusy(false);
+    if (failures.length) {
+      setFiles([]);
+      setError(`Product saved, but some images failed: ${failures.join("; ")}`);
+      if (!id) router.replace(`/admin/products/${productId}`);
+      return;
+    }
+    router.push("/admin/products");
+  };
+
+  if (loading) return <p className="text-muted">Loading…</p>;
+
+  return (
+    <form onSubmit={submit} className="grid gap-8 lg:grid-cols-[1.4fr_1fr]">
+      <div className="space-y-5 rounded-3xl border border-line bg-white p-6">
+        <h1 className="font-serif text-3xl font-bold text-maroon">{id ? "Edit product" : "Add product"}</h1>
+
+        <label className="block text-sm font-medium">Name
+          <input className="field mt-1" required value={f.name}
+            onChange={(e) => { set("name", e.target.value); if (!slugTouched) set("slug", slugify(e.target.value)); }} />
+        </label>
+        <label className="block text-sm font-medium">URL slug
+          <input className="field mt-1" required pattern="[a-z0-9\-]+" value={f.slug}
+            onChange={(e) => { setSlugTouched(true); set("slug", slugify(e.target.value)); }} />
+        </label>
+        <label className="block text-sm font-medium">Description
+          <textarea className="field mt-1" rows={3} value={f.description} onChange={(e) => set("description", e.target.value)} />
+        </label>
+
+        <div className="grid grid-cols-2 gap-3">
+          <label className="block text-sm font-medium">Section
+            <select className="field mt-1" required value={f.section_id}
+              onChange={(e) => setF((p) => ({ ...p, section_id: e.target.value, type_id: "" }))}>
+              <option value="">Select…</option>
+              {sections.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+          </label>
+          <label className="block text-sm font-medium">Type
+            <select className="field mt-1" required value={f.type_id} onChange={(e) => set("type_id", e.target.value)} disabled={!f.section_id}>
+              <option value="">Select…</option>
+              {typeChoices.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            </select>
+          </label>
+        </div>
+
+        <div className="grid grid-cols-3 gap-3">
+          <label className="block text-sm font-medium">Carat
+            <select className="field mt-1" value={f.karat} onChange={(e) => set("karat", e.target.value)}>
+              {KARATS.map((k) => <option key={k} value={k}>{k}K</option>)}
+            </select>
+          </label>
+          <label className="block text-sm font-medium">Weight (g)
+            <input className="field mt-1" type="number" min="0.001" step="0.001" required value={f.weight_g} onChange={(e) => set("weight_g", e.target.value)} />
+          </label>
+          <label className="block text-sm font-medium">Making (%)
+            <input className="field mt-1" type="number" min="0" max="100" step="0.01" required value={f.making_charge_pct} onChange={(e) => set("making_charge_pct", e.target.value)} />
+          </label>
+        </div>
+
+        <div className="flex flex-wrap gap-5 text-sm">
+          {([["featured", "Featured on home"], ["in_stock", "In stock"], ["active", "Visible in shop"]] as const).map(([k, label]) => (
+            <label key={k} className="flex items-center gap-2">
+              <input type="checkbox" checked={f[k]} onChange={(e) => set(k, e.target.checked)} /> {label}
+            </label>
+          ))}
+        </div>
+
+        <div>
+          <p className="mb-2 text-sm font-medium">Photos <span className="font-normal text-muted">(JPG/PNG/WebP, up to {MAX_MB} MB each; the first is the main photo)</span></p>
+          <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
+            {images.map((img, i) => (
+              <div key={img.id} className="group relative aspect-square overflow-hidden rounded-xl border border-line">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={img.url} alt="" className="h-full w-full object-cover" />
+                {i === 0 && <span className="absolute left-1 top-1 rounded bg-maroon px-1.5 py-0.5 text-[10px] text-gold-light">Main</span>}
+                <div className="absolute inset-x-0 bottom-0 flex justify-between bg-black/55 p-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100">
+                  {i !== 0 ? <button type="button" aria-label="Make main photo" onClick={() => makeMain(img)} className="p-1 text-white"><Star size={16} /></button> : <span />}
+                  <button type="button" aria-label="Remove photo" onClick={() => removeImage(img)} className="p-1 text-white"><Trash2 size={16} /></button>
+                </div>
+              </div>
+            ))}
+            {previews.map((src, i) => (
+              <div key={src} className="relative aspect-square overflow-hidden rounded-xl border-2 border-dashed border-gold">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={src} alt="" className="h-full w-full object-cover" />
+                <span className="absolute left-1 top-1 rounded bg-gold px-1.5 py-0.5 text-[10px] text-white">New</span>
+                <button type="button" aria-label="Discard" onClick={() => setFiles((p) => p.filter((_, j) => j !== i))}
+                  className="absolute bottom-1 right-1 rounded bg-black/55 p-1 text-white"><Trash2 size={14} /></button>
+              </div>
+            ))}
+            <label className="grid aspect-square cursor-pointer place-items-center rounded-xl border-2 border-dashed border-line text-center text-xs text-muted hover:border-gold">
+              <span><ImagePlus className="mx-auto mb-1" /> Add photos</span>
+              <input type="file" accept="image/*" multiple hidden onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <aside className="space-y-4 lg:sticky lg:top-28 lg:self-start">
+        <div className="rounded-3xl border border-line bg-white p-6">
+          <h2 className="font-serif text-xl font-semibold">Live price</h2>
+          <p className="text-xs text-muted">Using today&apos;s {f.karat}K rate: {rates[Number(f.karat)] ? inr(rates[Number(f.karat)]) + "/g" : "not set"}</p>
+          <dl className="mt-3 space-y-1.5 text-sm tabular-nums">
+            <Line k="Gold value" v={inr(price.goldValue)} />
+            <Line k={`Making (${f.making_charge_pct || 0}%)`} v={inr(price.makingCharge)} />
+            <Line k="GST (3%)" v={inr(price.gst)} />
+            <div className="flex justify-between border-t border-line pt-2 font-semibold text-maroon">
+              <dt>Total</dt><dd className="text-lg">{inr(price.total)}</dd>
+            </div>
+          </dl>
+        </div>
+        {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+        <button className="btn w-full" disabled={busy}>{busy ? "Saving…" : id ? "Save changes" : "Add product"}</button>
+        <Link href="/admin/products" className="block text-center text-sm text-muted underline">Cancel</Link>
+      </aside>
+    </form>
+  );
+}
+
+const Line = ({ k, v }: { k: string; v: string }) => (
+  <div className="flex justify-between"><dt className="text-muted">{k}</dt><dd>{v}</dd></div>
+);

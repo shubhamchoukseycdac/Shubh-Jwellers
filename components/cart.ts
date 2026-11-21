@@ -1,0 +1,33 @@
+"use client";
+import { useSyncExternalStore } from "react";
+
+// Each jewellery piece is unique, so the cart is just a list of product slugs.
+// Prices are never stored here: they are recalculated by the server.
+const KEY = "aurum-cart";
+const listeners = new Set<() => void>();
+
+const read = (): string[] => {
+  try { return JSON.parse(localStorage.getItem(KEY) ?? "[]"); } catch { return []; }
+};
+const write = (v: string[]) => {
+  try { localStorage.setItem(KEY, JSON.stringify(v)); } catch {}
+  listeners.forEach((l) => l());
+};
+const snapshot = () => JSON.stringify(read());
+const subscribe = (cb: () => void) => {
+  listeners.add(cb);
+  window.addEventListener("storage", cb);
+  return () => { listeners.delete(cb); window.removeEventListener("storage", cb); };
+};
+
+export function useCart() {
+  const slugs = JSON.parse(useSyncExternalStore(subscribe, snapshot, () => "[]")) as string[];
+  return {
+    slugs,
+    count: slugs.length,
+    has: (s: string) => slugs.includes(s),
+    add: (s: string) => { const c = read(); if (!c.includes(s)) write([...c, s]); },
+    remove: (s: string) => write(read().filter((x) => x !== s)),
+    clear: () => write([]),
+  };
+}
