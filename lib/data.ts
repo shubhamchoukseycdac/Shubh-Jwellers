@@ -37,11 +37,12 @@ export const getGoldRates = cache(async (): Promise<GoldRates> => {
     .from("gold_history").select("rate_date, r24, r22, r20, r18")
     .order("rate_date", { ascending: false }).limit(30);
   if (error || !data?.length) return sampleGoldRates;
+  const rows = data as Record<string, any>[];
   const rates = { ...sampleGoldRates.rates };
   const prev: Partial<Record<Karat, number>> = {};
   let updated = "";
   for (const [k, col] of KEYS) {
-    const vals = data.filter((r: any) => r[col] != null);
+    const vals = rows.filter((r) => r[col] != null);
     if (vals[0]) { rates[k] = Number(vals[0][col]); if (vals[0].rate_date > updated) updated = vals[0].rate_date; }
     if (vals[1]) prev[k] = Number(vals[1][col]);
   }
@@ -57,7 +58,7 @@ export const getGoldHistory = cache(async (): Promise<GoldDay[]> => {
   if (error || !data?.length) return sampleGoldHistory;
   const days: GoldDay[] = [];
   let last = { ...sampleGoldRates.rates };
-  for (const r of [...data].reverse()) {
+  for (const r of [...(data as Record<string, any>[])].reverse()) {
     const rates = {} as Record<Karat, number>;
     for (const [k, col] of KEYS) rates[k] = r[col] != null ? Number(r[col]) : last[k];
     last = rates;
