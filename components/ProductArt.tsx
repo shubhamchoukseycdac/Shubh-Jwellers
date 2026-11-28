@@ -74,8 +74,19 @@ export default function ProductArt({
       />
     ));
 
+  // Admin can create any type ("mangalsutra", "anklets"...): map unknown slugs to the closest drawing.
+  const KNOWN = ["necklaces", "earrings", "rings", "men-rings", "bangles", "chains", "bracelets", "pendants"];
+  const kind = KNOWN.includes(type) ? type
+    : /ring/.test(type) ? "rings"
+    : /ear|jhum|stud|tops|tika/.test(type) ? "earrings"
+    : /bang|kada|cuff/.test(type) ? "bangles"
+    : /chain|mangal|anklet/.test(type) ? "chains"
+    : /neck|choker|haar|set/.test(type) ? "necklaces"
+    : /brace/.test(type) ? "bracelets"
+    : "pendants";
+
   let art: React.ReactNode;
-  switch (type) {
+  switch (kind) {
     case "necklaces":
       art = (
         <>

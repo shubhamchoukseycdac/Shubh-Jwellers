@@ -2,7 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { hasSupabase, keyProblem, supabase } from "@/lib/supabase";
+import { friendlyError, hasSupabase, keyProblem, supabase } from "@/lib/supabase";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -25,11 +25,11 @@ export default function LoginPage() {
 
     if (mode === "in") {
       const { error } = await sb.auth.signInWithPassword({ email, password });
-      if (error) setMsg({ ok: false, text: error.message });
+      if (error) setMsg({ ok: false, text: friendlyError(error.message) });
       else router.push(dest);
     } else {
       const { data, error } = await sb.auth.signUp({ email, password });
-      if (error) setMsg({ ok: false, text: error.message });
+      if (error) setMsg({ ok: false, text: friendlyError(error.message) });
       else if (data.session) router.push(dest);
       else setMsg({ ok: true, text: "Account created. Check your email to confirm, then sign in." });
     }

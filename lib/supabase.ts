@@ -23,8 +23,34 @@ if (keyProblem && typeof window === "undefined") console.error(`[supabase] ${key
 
 export const hasSupabase = Boolean(url && key && !keyProblem);
 
+// Never wait forever: a blocked or paused database should fail fast (and the shop falls back
+// to sample data) instead of leaving the page spinning.
+// On the server, successful reads are also cached for 5 minutes, so most page views never wait
+// for the database. Saving in the admin panel clears this cache (see /api/revalidate).
+const timeoutFetch: typeof fetch = (input, init) => {
+  const server = typeof window === "undefined";
+  return fetch(input, {
+    ...init,
+    signal: init?.signal ?? AbortSignal.timeout(server ? 5000 : 15000),
+    ...(server ? ({ next: { revalidate: 300 } } as RequestInit) : {}),
+  });
+};
+
 let client: SupabaseClient | null = null;
 export function supabase(): SupabaseClient {
   if (!hasSupabase) throw new Error(keyProblem ?? "Supabase env vars are not set");
-  return (client ??= createClient(url!, key!));
+  return (client ??= createClient(url!, key!, { global: { fetch: timeoutFetch } }));
+}
+
+/** Turns vague browser errors into something you can act on. */
+export function friendlyError(message: string): string {
+  if (/failed to fetch|networkerror|load failed|timeout|timed out|aborted/i.test(message))
+    return "Can't reach the database. Check your internet or DNS, that the Supabase project is not paused, and that NEXT_PUBLIC_SUPABASE_URL is correct. (" + message + ")";
+  if (/invalid api key|apikey/i.test(message))
+    return "Supabase rejected the key. Use the publishable key in NEXT_PUBLIC_SUPABASE_ANON_KEY and redeploy or restart. (" + message + ")";
+  if (/email not confirmed/i.test(message))
+    return "Please confirm your email first (check your inbox), or turn off \"Confirm email\" in Supabase while testing.";
+  if (/relation .* does not exist|could not find the table|schema cache/i.test(message))
+    return "A database table is missing. Run supabase/enhancements.sql once in the Supabase SQL editor, then try again. (" + message + ")";
+  return message;
 }

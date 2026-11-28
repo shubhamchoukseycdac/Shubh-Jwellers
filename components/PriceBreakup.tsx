@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { inr, GST_PCT } from "@/lib/pricing";
 import type { PriceBreakup as PB, Product } from "@/lib/types";
 
@@ -25,6 +26,9 @@ export default function PriceBreakup({ product, price, rate }: { product: Produc
           <dd className="font-serif text-2xl font-bold text-maroon tabular-nums">{inr(price.total)}</dd>
         </div>
       </dl>
+      <Link href="/gold-rate" className="mt-3 inline-block text-xs text-maroon underline underline-offset-2">
+        See how the gold rate has moved →
+      </Link>
     </div>
   );
 }

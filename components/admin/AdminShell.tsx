@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { hasSupabase, keyProblem, supabase } from "@/lib/supabase";
+import { friendlyError, hasSupabase, keyProblem, supabase } from "@/lib/supabase";
 
 type Status = "loading" | "out" | "denied" | "in";
 
@@ -11,6 +11,10 @@ const NAV = [
   { href: "/admin/orders", label: "Orders" },
   { href: "/admin/products", label: "Products" },
   { href: "/admin/categories", label: "Categories" },
+  { href: "/admin/banners", label: "Banners" },
+  { href: "/admin/collections", label: "Collections" },
+  { href: "/admin/home", label: "Home sections" },
+  { href: "/admin/exchange", label: "Exchange stores" },
 ];
 
 export default function AdminShell({ children }: { children: React.ReactNode }) {
@@ -60,7 +64,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
       e.preventDefault();
       setBusy(true); setError("");
       const { error } = await supabase().auth.signInWithPassword({ email, password });
-      if (error) setError(error.message);
+      if (error) setError(friendlyError(error.message));
       setBusy(false);
     };
     return (
@@ -89,7 +93,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8">
       <div className="mb-8 flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
-        <nav className="flex gap-2">
+        <nav className="flex flex-wrap gap-2">
           {NAV.map((n) => {
             const on = n.href === "/admin" ? path === "/admin" : path.startsWith(n.href);
             return (

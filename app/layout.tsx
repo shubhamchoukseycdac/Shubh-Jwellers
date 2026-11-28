@@ -1,40 +1,43 @@
 import type { Metadata, Viewport } from "next";
+import { Suspense } from "react";
+import { Cormorant_Garamond, Inter } from "next/font/google";
 import "./globals.css";
 import DemoBanner from "@/components/DemoBanner";
+import Footer from "@/components/Footer";
 import GoldRateBar from "@/components/GoldRateBar";
 import Header from "@/components/Header";
-import Footer from "@/components/Footer";
-import { getGoldRates, getSections } from "@/lib/data";
+import NavProgress from "@/components/NavProgress";
+import { getGoldRates, getSections, getTypes } from "@/lib/data";
+
+// Fonts are downloaded at build time and served from our own domain, so they never block rendering.
+const serif = Cormorant_Garamond({ subsets: ["latin"], weight: ["500", "600", "700"], variable: "--font-cormorant", display: "swap" });
+const sans = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 
 export const metadata: Metadata = {
-  title: { default: "Aurum Jewellers · Fine gold jewellery", template: "%s · Aurum Jewellers" },
+  title: { default: "Shubh Jewellers · Fine gold jewellery", template: "%s · Shubh Jewellers" },
   description: "Hallmarked gold jewellery priced transparently at today's gold rate.",
   icons: { icon: "/icons/icon-192.png", apple: "/icons/apple-touch-icon.png" },
-  appleWebApp: { capable: true, title: "Aurum", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "Shubh", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = { themeColor: "#6e1530" };
 
-export const revalidate = 600; // refresh gold rate + products every 10 minutes
+export const revalidate = 300; // refresh gold rate + products every 5 minutes (admin saves refresh instantly)
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [gold, sections] = await Promise.all([getGoldRates(), getSections()]);
+  const [gold, sections, types] = await Promise.all([getGoldRates(), getSections(), getTypes()]);
   return (
-    <html lang="en">
+    <html lang="en" className={`${serif.variable} ${sans.variable}`}>
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600&display=swap"
-          rel="stylesheet"
-        />
+        <noscript><style>{".reveal{opacity:1!important;transform:none!important}"}</style></noscript>
       </head>
       <body>
+        <Suspense fallback={null}><NavProgress /></Suspense>
         <DemoBanner />
         <GoldRateBar gold={gold} />
-        <Header sections={sections} />
+        <Header sections={sections} types={types} />
         <main>{children}</main>
-        <Footer />
+        <Footer sections={sections} />
       </body>
     </html>
   );

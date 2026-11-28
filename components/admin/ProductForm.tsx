@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ImagePlus, Star, Trash2 } from "lucide-react";
-import { BUCKET, revalidateSite, slugify, storagePathFromUrl } from "@/lib/admin";
+import { BUCKET, compressImage, revalidateSite, slugify, storagePathFromUrl } from "@/lib/admin";
 import { calculatePrice, inr } from "@/lib/pricing";
 import { supabase } from "@/lib/supabase";
 import { KARATS } from "@/lib/types";
@@ -121,7 +121,7 @@ export default function ProductForm({ id }: { id?: string }) {
 
     const failures: string[] = [];
     for (let i = 0; i < files.length; i++) {
-      const file = files[i];
+      const file = await compressImage(files[i]);
       const safe = file.name.toLowerCase().replace(/[^a-z0-9.]+/g, "-");
       const path = `${row.slug}/${Date.now()}-${i}-${safe}`;
       const up = await sb.storage.from(BUCKET).upload(path, file, { contentType: file.type });

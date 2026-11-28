@@ -1,4 +1,4 @@
-import type { GoldRates, JewelryType, Product, Section } from "./types";
+import type { Banner, Collection, GoldDay, GoldRates, HomeSection, JewelryType, Karat, Product, Section, Store } from "./types";
 
 export const sampleGoldRates: GoldRates = {
   rates: { 24: 14290, 22: 13100, 20: 11910, 18: 10720 }, // ₹ / gram
@@ -78,3 +78,71 @@ export const sampleProducts: Product[] = [
   p("compass-pendant", "Compass Pendant", "men", "pendants", 18, 5.1, 13,
     "A compass-rose pendant with etched detail, a gift to mark a new journey."),
 ];
+
+// ───────────── Extra sample content for the new storefront sections ─────────────
+
+sampleProducts.forEach((pr, i) => {
+  pr.created_at = new Date(Date.now() - i * 86_400_000).toISOString(); // first = newest
+});
+const idOf = (slug: string) => slug; // sample products use their slug as id
+
+export const sampleCollections: Collection[] = [
+  { id: "earring-edit", slug: "earring-edit", name: "The Earring Edit", image_url: null,
+    description: "Jhumkas, studs and drops for every mood, from temple classics to light daily pairs.",
+    product_ids: ["dewdrop-jhumka", "petal-stud-earrings"].map(idOf) },
+  { id: "bridal-gold", slug: "bridal-gold", name: "Bridal Gold", image_url: null,
+    description: "Necklaces, chokers and bangles chosen for weddings and the festive season.",
+    product_ids: ["royal-temple-necklace", "lakshmi-choker", "kundan-bangle-pair", "twist-kada-bangle"].map(idOf) },
+  { id: "everyday-essentials", slug: "everyday-essentials", name: "Everyday Essentials", image_url: null,
+    description: "Light pieces in 18K and 20K that go from the office to dinner.",
+    product_ids: ["petal-stud-earrings", "vine-band-ring", "om-pendant", "compass-pendant"].map(idOf) },
+];
+
+export const sampleBanners: Banner[] = [
+  { id: "b1", title: "A win-win gold exchange", subtitle: "Zero deduction on your old gold. Today's rate, written down in front of you.",
+    cta_label: "Explore exchange", image_url: null, mobile_image_url: null, href: "/exchange", art: "necklaces" },
+  { id: "b2", title: "The Earring Edit", subtitle: "Jhumkas and studs, newly arranged.",
+    cta_label: "Shop earrings", image_url: null, mobile_image_url: null, href: "/collection/earring-edit", art: "earrings" },
+  { id: "b3", title: "Bridal Gold", subtitle: "Necklaces, chokers and bangles for the big day.",
+    cta_label: "View collection", image_url: null, mobile_image_url: null, href: "/collection/bridal-gold", art: "bangles" },
+  { id: "b4", title: "Rings for every day", subtitle: "From 18K stackers to solitaire halos.",
+    cta_label: "Shop rings", image_url: null, mobile_image_url: null, href: "/shop?section=women&type=rings", art: "rings" },
+];
+
+export const sampleSectionDefs: { id: string; slug: string; heading: string; subheading: string; kind: HomeSection["kind"]; slugs: string[] }[] = [
+  { id: "trending", slug: "trending", heading: "Trending Now", subheading: "Jewelry pieces everyone’s eyeing right now.", kind: "products",
+    slugs: ["royal-temple-necklace", "dewdrop-jhumka", "solitaire-halo-ring", "kundan-bangle-pair", "rope-chain-22", "signet-ring-men"] },
+  { id: "shubh-swarn", slug: "shubh-swarn", heading: "Shubh Swarn", subheading: "A companion for every occasion", kind: "products",
+    slugs: ["lakshmi-choker", "twist-kada-bangle", "bold-link-bracelet", "om-pendant", "vine-band-ring", "curb-link-chain"] },
+  { id: "shubh-collections", slug: "shubh-collections", heading: "Shubh Collections", subheading: "Explore our newly launched collection", kind: "collections", slugs: [] },
+  { id: "new-arrivals", slug: "new-arrivals", heading: "New Arrivals", subheading: "New Arrivals Dropping Daily, Monday through Friday. Explore the Latest Launches Now!", kind: "new", slugs: [] },
+];
+
+export const sampleStores: Store[] = [
+  { id: "s1", city: "Jalgaon", name: "Shubh Jewellers, Jalgaon", address: "Main Road, Jalgaon, Maharashtra 425001", phone: "+91 00000 00000" },
+  { id: "s2", city: "Burhanpur", name: "Shubh Jewellers, Burhanpur", address: "Main Market, Burhanpur, Madhya Pradesh 450331", phone: "+91 00000 00000" },
+  { id: "s3", city: "Khandwa", name: "Shubh Jewellers, Khandwa", address: "Main Market, Khandwa, Madhya Pradesh 450001", phone: "+91 00000 00000" },
+  { id: "s4", city: "Nashik", name: "Shubh Jewellers, Nashik", address: "Main Road, Nashik, Maharashtra 422001", phone: "+91 00000 00000" },
+];
+
+/** 366 days of believable gold rates ending today (deterministic, so the sample chart never jumps around). */
+function makeHistory(): GoldDay[] {
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const out: GoldDay[] = [];
+  const today = new Date();
+  for (let n = 365; n >= 0; n--) {
+    const d = new Date(today);
+    d.setDate(today.getDate() - n);
+    const p24 = n === 0 ? sampleGoldRates.rates[24]
+      : 11200 + (365 - n) * 8.4 + 190 * Math.sin(n / 9) + (rnd() - 0.5) * 170;
+    const rates = {} as Record<Karat, number>;
+    for (const k of [24, 22, 20, 18] as Karat[])
+      rates[k] = n === 0 ? sampleGoldRates.rates[k] : Math.round((p24 * k) / 24);
+    out.push({ date: d.toLocaleDateString("en-CA"), rates });
+  }
+  return out;
+}
+export const sampleGoldHistory: GoldDay[] = makeHistory();
+sampleGoldRates.prev = { 24: sampleGoldHistory.at(-2)!.rates[24], 22: sampleGoldHistory.at(-2)!.rates[22],
+  20: sampleGoldHistory.at(-2)!.rates[20], 18: sampleGoldHistory.at(-2)!.rates[18] };

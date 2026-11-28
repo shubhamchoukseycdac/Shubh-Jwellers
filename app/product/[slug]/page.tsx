@@ -8,8 +8,13 @@ import PriceBreakup from "@/components/PriceBreakup";
 import ProductCard from "@/components/ProductCard";
 import WishlistButton from "@/components/WishlistButton";
 import AddToCartButton from "@/components/AddToCartButton";
-import { getGoldRates, getProduct, getRelated, getSections, getTypes } from "@/lib/data";
+import { getGoldRates, getProduct, getProductSlugs, getRelated, getSections, getTypes } from "@/lib/data";
 import { inr, priceOf } from "@/lib/pricing";
+
+export const revalidate = 300;
+export async function generateStaticParams() {
+  try { return (await getProductSlugs()).map((slug) => ({ slug })); } catch { return []; }
+}
 
 type Props = { params: Promise<{ slug: string }> };
 

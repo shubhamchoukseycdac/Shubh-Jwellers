@@ -3,8 +3,8 @@ import type { MetadataRoute } from "next";
 // Makes the site installable: "Add to Home screen" on Android and iPhone.
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Aurum Jewellers",
-    short_name: "Aurum",
+    name: "Shubh Jewellers",
+    short_name: "Shubh",
     description: "Gold jewellery priced transparently at today's gold rate.",
     start_url: "/",
     scope: "/",

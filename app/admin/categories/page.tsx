@@ -3,9 +3,10 @@ import { useCallback, useEffect, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { revalidateSite, slugify } from "@/lib/admin";
 import { supabase } from "@/lib/supabase";
+import ImageField from "@/components/admin/ImageField";
 
-interface Sec { id: string; name: string; slug: string }
-interface Typ { id: string; name: string; slug: string; section_id: string }
+interface Sec { id: string; name: string; slug: string; image_url: string | null }
+interface Typ { id: string; name: string; slug: string; section_id: string; image_url: string | null }
 
 export default function CategoriesAdmin() {
   const [sections, setSections] = useState<Sec[]>([]);
@@ -17,8 +18,8 @@ export default function CategoriesAdmin() {
   const load = useCallback(async () => {
     const sb = supabase();
     const [s, t] = await Promise.all([
-      sb.from("sections").select("id, name, slug").order("sort_order"),
-      sb.from("jewelry_types").select("id, name, slug, section_id").order("sort_order"),
+      sb.from("sections").select("id, name, slug, image_url").order("sort_order"),
+      sb.from("jewelry_types").select("id, name, slug, section_id, image_url").order("sort_order"),
     ]);
     setSections((s.data ?? []) as Sec[]);
     setTypes((t.data ?? []) as Typ[]);
@@ -53,6 +54,11 @@ export default function CategoriesAdmin() {
     done(error);
   };
 
+  const setImage = async (table: "sections" | "jewelry_types", id: string, url: string | null) => {
+    const { error } = await supabase().from(table).update({ image_url: url }).eq("id", id);
+    done(error);
+  };
+
   const del = async (table: "sections" | "jewelry_types", id: string, label: string) => {
     if (!confirm(`Delete "${label}"?`)) return;
     const { error } = await supabase().from(table).delete().eq("id", id);
@@ -62,6 +68,7 @@ export default function CategoriesAdmin() {
   return (
     <div className="space-y-6">
       <h1 className="font-serif text-3xl font-bold text-maroon">Sections &amp; jewellery types</h1>
+      <p className="text-sm text-muted">Add a photo to each type. It appears on the home page under “Shop by category”. Square photos (900 × 900) look best.</p>
       {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
 
       <div className="grid gap-5 md:grid-cols-2">
@@ -71,11 +78,15 @@ export default function CategoriesAdmin() {
               <h2 className="font-serif text-2xl font-semibold">{s.name}</h2>
               <button aria-label={`Delete ${s.name}`} onClick={() => del("sections", s.id, s.name)} className="text-red-700"><Trash2 size={18} /></button>
             </div>
-            <ul className="mt-3 divide-y divide-line text-sm">
+            <ul className="mt-3 grid grid-cols-2 gap-3 text-sm">
               {types.filter((t) => t.section_id === s.id).map((t) => (
-                <li key={t.id} className="flex items-center justify-between py-2">
-                  {t.name}
-                  <button aria-label={`Delete ${t.name}`} onClick={() => del("jewelry_types", t.id, t.name)} className="text-muted hover:text-red-700"><Trash2 size={15} /></button>
+                <li key={t.id} className="rounded-2xl border border-line p-2">
+                  <ImageField label="" value={t.image_url} folder="categories" maxSide={900} aspect="aspect-square"
+                    onChange={(u) => setImage("jewelry_types", t.id, u)} />
+                  <div className="mt-2 flex items-center justify-between px-1">
+                    <span className="font-medium">{t.name}</span>
+                    <button aria-label={`Delete ${t.name}`} onClick={() => del("jewelry_types", t.id, t.name)} className="text-muted hover:text-red-700"><Trash2 size={15} /></button>
+                  </div>
                 </li>
               ))}
             </ul>

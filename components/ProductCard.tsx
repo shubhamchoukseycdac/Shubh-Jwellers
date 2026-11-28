@@ -9,9 +9,14 @@ export default function ProductCard({ product, gold }: { product: Product; gold:
   return (
     <Link href={`/product/${product.slug}`} className="group block">
       <div className="relative aspect-square overflow-hidden rounded-2xl border border-line bg-cream">
-        <div className="h-full w-full transition duration-500 group-hover:scale-105">
+        <div className="h-full w-full transition duration-700 group-hover:scale-105">
           <ProductImage product={product} />
         </div>
+        {product.images[1] && (
+          <div className="absolute inset-0 opacity-0 transition duration-500 group-hover:opacity-100">
+            <ProductImage product={product} index={1} />
+          </div>
+        )}
         <span className="absolute left-3 top-3 rounded-full bg-maroon px-2.5 py-1 text-[11px] font-semibold tracking-wide text-gold-light">
           {product.karat}K
         </span>

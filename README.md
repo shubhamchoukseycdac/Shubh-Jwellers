@@ -1,4 +1,4 @@
-# Aurum Jewellers
+# Shubh Jewellers
 
 An online gold-jewellery store where **prices follow the daily gold rate**. The owner enters today's 24K / 22K / 20K / 18K rate once, and every product price updates. Customers browse, sign up, pay with Razorpay and track orders; the owner manages everything from an admin panel.
 
@@ -50,7 +50,8 @@ npm run test:pricing # checks the price formula
 ## Connect Supabase (optional, when you are ready)
 
 1. Create a project at supabase.com.
-2. SQL Editor: run `supabase/schema.sql`, then `supabase/seed.sql`.
+2. SQL Editor: run `supabase/schema.sql`, `supabase/orders.sql`, `supabase/seed.sql`, then `supabase/enhancements.sql` (banners, collections, home sections, stores, rate history; safe to run again).
+   Optional: `supabase/demo_gold_history.sql` fills a year of made-up gold rates so the rate chart has data.
 3. Copy `.env.example` to `.env.local` and add the project URL and anon key.
 4. Authentication: create your user, then run `insert into admins (user_id) values ('<uuid>')`.
 
@@ -66,10 +67,21 @@ Needs Supabase connected (see above).
 |---|---|
 | Gold rate | Enter today's 24K/22K/20K/18K rate per gram. Every price on the site updates. |
 | Products | Add, edit, hide, mark out of stock, delete. Upload several photos, pick the main one. Live price preview. |
-| Categories | Add sections (Men, Women, Kids...) and jewellery types under each. |
+| Categories | Add sections (Men, Women, Kids...) and jewellery types under each, with a photo for every type (shown under "Shop by category"). |
+| Banners | Upload laptop + phone images for the rotating home banner and choose where a tap goes: a collection, a jewellery type (e.g. all earrings), a section, the exchange / gold-rate page, or any link. |
+| Collections | Hand-pick products into a themed collection with its own page. |
+| Home sections | Add, rename and reorder sections below the categories (Trending Now, Shubh Swarn, Shubh Collections, New Arrivals...). |
+| Exchange stores | Cities shown on the gold exchange page (Jalgaon, Burhanpur, Khandwa, Nashik to start). Exchange numbers live in `lib/site-config.ts`. |
 
 Security: only users in the `admins` table can write. This is enforced by the database (row-level security),
 not just the screens. Saving calls `/api/revalidate` so the storefront shows changes immediately.
+
+## Speed
+
+- Home, shop, collection and product pages are pre-built and cached for 5 minutes; saving in admin refreshes them at once.
+- The shop filters and sorts in the browser, so taps respond instantly.
+- Uploaded photos are shrunk to WebP before upload.
+- `vercel.json` runs the site in Mumbai (`bom1`). Create your Supabase project in the same region (Mumbai) or change this line.
 
 ## Customers, cart and checkout
 

@@ -64,7 +64,7 @@ export default function CheckoutPage() {
         order_id: o.razorpayOrderId,
         amount: o.amount,
         currency: "INR",
-        name: "Aurum Jewellers",
+        name: "Shubh Jewellers",
         description: "Gold jewellery order",
         prefill: { name: o.name, email: o.email, contact: o.phone },
         theme: { color: "#6e1530" },
