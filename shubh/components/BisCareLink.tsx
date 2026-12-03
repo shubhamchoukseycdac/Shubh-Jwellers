@@ -12,7 +12,7 @@ export default function BisCareLink() {
     img.onload = () => setLogoOk(true);
     img.src = BIS_CARE.logo;
   }, []);
-  const open = (e: React.MouseEvent) => {
+  const open = (e: React.SyntheticEvent) => {
     const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
     (e.currentTarget as HTMLAnchorElement).href = ios ? BIS_CARE.ios : BIS_CARE.play;
   };

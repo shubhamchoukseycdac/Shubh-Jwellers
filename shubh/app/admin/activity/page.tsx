@@ -7,6 +7,11 @@ import { fmtDate } from "@/lib/order-ui";
 import { currentSubscription, disablePush, enablePush } from "@/lib/push";
 import { friendlyError, supabase } from "@/lib/supabase";
 
+const VERB: Record<string, string> = {
+  view: "Viewed", search: "Searched", wishlist: "Saved", cart_add: "Added to cart", cart_remove: "Removed from cart",
+  checkout_start: "Opened checkout", payment_failed: "Payment problem", checkout_error: "Checkout problem",
+};
+
 const ago = (iso: string) => {
   const m = Math.max(1, Math.round((Date.now() - +new Date(iso)) / 60000));
   return m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`;
@@ -201,7 +206,7 @@ export default function ActivityAdmin() {
                   <ul className="divide-y divide-line rounded-xl bg-cream text-xs">
                     {timeline(p.user_id).map((e, i) => (
                       <li key={i} className="flex justify-between gap-3 p-2.5">
-                        <span>{{ view: "Viewed", search: "Searched", wishlist: "Saved", cart_add: "Added to cart", cart_remove: "Removed from cart", checkout_start: "Opened checkout", payment_failed: "Payment problem", checkout_error: "Checkout problem" }[e.kind] ?? e.kind} {e.kind === "search" ? `“${e.query}”` : name(e.product_slug)}</span>
+                        <span>{VERB[e.kind] ?? e.kind} {e.kind === "search" ? `“${e.query}”` : name(e.product_slug)}</span>
                         <span className="shrink-0 text-muted">{ago(e.created_at)}</span>
                       </li>
                     ))}
