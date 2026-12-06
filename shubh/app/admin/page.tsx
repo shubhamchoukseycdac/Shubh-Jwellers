@@ -4,6 +4,7 @@ import { announce } from "@/lib/announce";
 import { revalidateSite, todayISO } from "@/lib/admin";
 import { inr } from "@/lib/pricing";
 import { supabase } from "@/lib/supabase";
+import { toast } from "@/lib/toast";
 import { KARATS, type Karat } from "@/lib/types";
 
 type Row = { rate_date: string; karat: number; rate_per_gram: number };
@@ -54,7 +55,7 @@ export default function GoldRatePage() {
       return !old || Number(old.rate_per_gram) !== Number(rates[k]);
     });
     const { error } = await supabase().from("gold_rates").upsert(payload, { onConflict: "rate_date,karat" });
-    if (error) setMsg({ ok: false, text: error.message });
+    if (error) { setMsg({ ok: false, text: error.message }); toast.error(error.message); }
     else {
       await revalidateSite();
       let text = `Saved rates for ${date}. Every product price is updated.`;
@@ -63,6 +64,7 @@ export default function GoldRatePage() {
         text += ` ${r.message}`;
       }
       setMsg({ ok: true, text });
+      toast.success(text);
       load();
     }
     setBusy(false);
@@ -94,7 +96,7 @@ export default function GoldRatePage() {
           Notify customers who follow gold-rate updates (only if a rate changed)
         </label>
         {msg && <p role="status" className={`text-sm ${msg.ok ? "text-green-800" : "text-red-700"}`}>{msg.text}</p>}
-        <button className="btn w-full" disabled={busy}>{busy ? "Saving…" : "Save rates"}</button>
+        <button className="btn w-full" disabled={busy}>{busy ? "Saving…" : "Update gold rates"}</button>
       </form>
 
       <section>

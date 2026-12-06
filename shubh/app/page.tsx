@@ -5,9 +5,12 @@ import CollectionCard from "@/components/CollectionCard";
 import HeroCarousel from "@/components/HeroCarousel";
 import ProductCard from "@/components/ProductCard";
 import ProductRail from "@/components/ProductRail";
+import VideoTestimonials from "@/components/VideoTestimonials";
 import Recommended from "@/components/Recommended";
 import Reveal from "@/components/Reveal";
-import { getAllProducts, getBanners, getGoldRates, getHomeSections, getSections, getTypes } from "@/lib/data";
+import Sparkles from "@/components/Sparkles";
+import TrustRibbon from "@/components/TrustRibbon";
+import { getRecommendPool, getBanners, getGoldRates, getHomeSections, getSections, getTypes, getVideos } from "@/lib/data";
 import type { HomeSection } from "@/lib/types";
 
 export const revalidate = 300; // the home page is built once and served instantly; admin saves refresh it
@@ -22,8 +25,8 @@ function Heading({ title, sub }: { title: string; sub?: string }) {
 }
 
 export default async function Home() {
-  const [banners, sections, types, blocks, gold, all] = await Promise.all([
-    getBanners(), getSections(), getTypes(), getHomeSections(), getGoldRates(), getAllProducts(),
+  const [banners, sections, types, blocks, gold, videos, pool] = await Promise.all([
+    getBanners(), getSections(), getTypes(), getHomeSections(), getGoldRates(), getVideos(), getRecommendPool(),
   ]);
 
   const renderSection = (s: HomeSection, idx: number) => (
@@ -57,6 +60,7 @@ export default async function Home() {
   return (
     <>
       <HeroCarousel slides={banners} />
+      <TrustRibbon />
 
       <section className="mx-auto max-w-7xl px-4 py-16">
         <Reveal>
@@ -65,16 +69,17 @@ export default async function Home() {
         </Reveal>
       </section>
 
-      <Recommended products={all} types={types} gold={gold} />
+      <Recommended products={pool} types={types} gold={gold} />
 
       {blocks.map(renderSection)}
 
-      <Recommended mode="recent" products={all} types={types} gold={gold} />
+      <Recommended mode="recent" products={pool} types={types} gold={gold} />
 
       <section className="mx-auto mt-6 max-w-7xl px-4">
         <Reveal>
           <Link href="/exchange" className="group relative block overflow-hidden rounded-3xl bg-gradient-to-br from-maroon-dark via-maroon to-[#8c2145] p-8 text-ivory sm:p-12">
             <div className="absolute -right-16 -top-16 h-72 w-72 rounded-full bg-gold-light/15 blur-3xl" />
+            <Sparkles />
             <p className="text-xs font-semibold uppercase tracking-[0.3em] text-gold-light">Gold exchange</p>
             <h2 className="mt-3 max-w-xl font-serif text-4xl font-bold leading-tight sm:text-5xl">Old gold in. Something new out.</h2>
             <p className="mt-3 max-w-lg text-ivory/80">Weighed and tested in front of you, valued at today&apos;s rate. Find a store near you.</p>
@@ -100,6 +105,17 @@ export default async function Home() {
           </Reveal>
         ))}
       </section>
+
+      {videos.length > 0 && (
+        <section className="mt-16 bg-cream/60 py-14">
+          <div className="mx-auto max-w-7xl px-4">
+            <Reveal>
+              <Heading title="Sona kitna Sona he" sub="Real words from families who chose Shubh." />
+              <VideoTestimonials videos={videos} />
+            </Reveal>
+          </div>
+        </section>
+      )}
     </>
   );
 }

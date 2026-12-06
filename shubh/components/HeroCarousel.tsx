@@ -74,7 +74,7 @@ export default function HeroCarousel({ slides }: { slides: Banner[] }) {
               {hasText && (
                 <div className="absolute inset-0 flex items-center">
                   <div className="mx-auto w-full max-w-7xl px-5 md:px-10">
-                    <div className="max-w-[58%] text-ivory md:max-w-xl">
+                    <div key={active ? "on" : "off"} className={`max-w-[58%] text-ivory md:max-w-xl ${active ? "hero-rise" : ""}`}>
                       {s.title && <h2 className="font-serif text-[1.6rem] font-bold leading-[1.05] sm:text-4xl md:text-6xl">{s.title}</h2>}
                       {s.subtitle && <p className="mt-2 text-xs text-ivory/85 sm:text-sm md:mt-4 md:text-lg">{s.subtitle}</p>}
                       {s.cta_label && (

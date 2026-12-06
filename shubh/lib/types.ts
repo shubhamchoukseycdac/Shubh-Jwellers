@@ -39,6 +39,7 @@ export interface Product {
   images: string[]; // empty => illustrated placeholder is used
   featured: boolean;
   in_stock: boolean;
+  stock_qty?: number | null;
   created_at?: string;
 }
 
@@ -102,4 +103,12 @@ export interface Store {
   name: string;
   address: string;
   phone: string;
+}
+
+export interface TestimonialVideo {
+  id: string;
+  title: string;
+  customer_name: string;
+  video_url: string;
+  poster_url: string | null;
 }

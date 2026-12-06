@@ -99,7 +99,23 @@ body {
 .sheen::after { content: ""; position: absolute; inset: 0; width: 40%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.35), transparent); transform: translateX(-120%) skewX(-18deg); }
 .sheen:hover::after { animation: sheen .9s ease; }
 
-.section-title::after { content: ""; display: block; width: 64px; height: 2px; margin: 14px auto 0; background: linear-gradient(90deg, transparent, var(--color-gold), transparent); }
+.section-title::after {
+  content: ""; display: block; width: 150px; height: 14px; margin: 14px auto 0;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M7 1l5 6-5 6-5-6z' fill='none' stroke='%23c99a2e' stroke-width='1.2'/%3E%3Cpath d='M7 4.5l2.2 2.5L7 9.5 4.8 7z' fill='%23c99a2e'/%3E%3C/svg%3E") center / 14px 14px no-repeat,
+    linear-gradient(90deg, transparent, var(--color-gold) 30%, transparent 44%, transparent 56%, var(--color-gold) 70%, transparent);
+  background-size: 14px 14px, 100% 1.5px;
+  background-position: center, center;
+  background-repeat: no-repeat;
+}
+/* the heading text catches the light once when it scrolls into view */
+.reveal-in .section-title, .reveal-in.section-title {
+  background: linear-gradient(100deg, var(--color-maroon) 38%, #b8862a 50%, var(--color-maroon) 62%) 100% 0 / 250% 100% no-repeat;
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  animation: titleSweep 1.8s .35s ease-out forwards;
+}
+@keyframes titleSweep { to { background-position: 0% 0; } }
+.reveal-in .section-title::after { -webkit-text-fill-color: initial; }
 
 @media (prefers-reduced-motion: reduce) {
   .reveal { opacity: 1; transform: none; }
@@ -129,3 +145,59 @@ body {
   .sl-mark::after { animation: none; background-position: 50% 0, 0 0; }
   .sl-halo, .sl-overlay { animation: none; }
 }
+
+/* ── Admin: toast + popup entrance ── */
+@keyframes toastIn { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+.toast-in { animation: toastIn .28s cubic-bezier(.2,.7,.2,1) both; }
+@keyframes popIn { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
+.pop-in { animation: popIn .25s cubic-bezier(.2,.7,.2,1) both; }
+@media (prefers-reduced-motion: reduce) { .toast-in, .pop-in { animation: none; } }
+
+/* ── Storefront polish ── */
+/* hero text rises in, one line after another, when its slide becomes active */
+@keyframes riseIn { from { opacity: 0; transform: translateY(22px); } to { opacity: 1; transform: none; } }
+.hero-rise > * { animation: riseIn .85s cubic-bezier(.2,.7,.2,1) both; }
+.hero-rise > *:nth-child(2) { animation-delay: .18s; }
+.hero-rise > *:nth-child(3) { animation-delay: .36s; }
+
+/* twinkling gold sparkles (decorative) */
+.sparkle { position: absolute; width: 10px; height: 10px; pointer-events: none; opacity: 0;
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  background: #f2d27a; animation: twinkle 3.6s ease-in-out infinite; }
+@keyframes twinkle { 0%, 100% { opacity: 0; transform: scale(.3) rotate(0); } 50% { opacity: .95; transform: scale(1) rotate(45deg); } }
+
+/* slow trust ribbon */
+@keyframes ribbon { to { transform: translateX(-50%); } }
+.ribbon-track { display: flex; width: max-content; animation: ribbon 38s linear infinite; }
+.ribbon:hover .ribbon-track { animation-play-state: paused; }
+
+/* tiles and cards */
+@keyframes tileIn { from { opacity: 0; transform: translateY(18px) scale(.97); } to { opacity: 1; transform: none; } }
+.tile-in { animation: tileIn .6s cubic-bezier(.2,.7,.2,1) both; }
+.card-glow { transition: box-shadow .5s ease, border-color .5s ease; }
+.group:hover .card-glow { box-shadow: 0 14px 34px -12px rgb(201 154 46 / .55); border-color: rgb(201 154 46 / .7); }
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-rise > *, .tile-in, .sparkle { animation: none; opacity: 1; }
+  .sparkle { opacity: .6; }
+  .ribbon-track { animation: none; }
+  .reveal-in .section-title, .reveal-in.section-title { animation: none; background-position: 100% 0; }
+}
+
+/* ── Customer video album (centre card large, neighbours stepping back) ── */
+.vt-stage { --w: 210px; --step: 150px; position: relative; height: 430px; margin: 0 auto; overflow: hidden; }
+@media (min-width: 640px) { .vt-stage { --w: 250px; --step: 215px; height: 500px; } }
+.vt-card {
+  position: absolute; left: 50%; top: 50%; width: var(--w); aspect-ratio: 9 / 16; overflow: hidden;
+  border-radius: 18px; background: #2a0d17; cursor: pointer;
+  transform: translate(calc(-50% + var(--o) * var(--step)), -50%) scale(calc(1 - var(--a) * 0.17));
+  transition: transform .55s cubic-bezier(.22,.8,.25,1), opacity .4s ease;
+  box-shadow: 0 18px 40px -16px rgb(0 0 0 / .55);
+}
+.vt-card[aria-hidden="false"] { cursor: default; box-shadow: 0 26px 60px -18px rgb(0 0 0 / .65); }
+.vt-arrow {
+  position: absolute; top: 44%; z-index: 20; display: grid; place-items: center; width: 40px; height: 40px;
+  border-radius: 9999px; background: rgb(60 60 60 / .6); color: #fff; transition: background .2s;
+}
+.vt-arrow:hover { background: rgb(60 60 60 / .85); }
+@media (prefers-reduced-motion: reduce) { .vt-card { transition: none; } }

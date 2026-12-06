@@ -13,7 +13,7 @@ import PriceBreakup from "@/components/PriceBreakup";
 import ProductCard from "@/components/ProductCard";
 import WishlistButton from "@/components/WishlistButton";
 import AddToCartButton from "@/components/AddToCartButton";
-import { getAllProducts, getGoldRates, getProduct, getProductSlugs, getRelated, getSections, getTypes } from "@/lib/data";
+import { getRecommendPool, getGoldRates, getProduct, getProductSlugs, getRelated, getSections, getTypes } from "@/lib/data";
 import { inr, priceOf } from "@/lib/pricing";
 
 export const revalidate = 300;
@@ -36,7 +36,7 @@ export default async function ProductPage({ params }: Props) {
   if (!product) notFound();
 
   const [gold, related, sections, types, all] = await Promise.all([
-    getGoldRates(), getRelated(product), getSections(), getTypes(), getAllProducts(),
+    getGoldRates(), getRelated(product), getSections(), getTypes(), getRecommendPool(),
   ]);
   const price = priceOf(product, gold);
   const section = sections.find((s) => s.slug === product.section_slug);
@@ -70,6 +70,10 @@ export default async function ProductPage({ params }: Props) {
             <p className="font-serif text-4xl font-bold tabular-nums">{inr(price.total)}</p>
             <p className="text-xs text-muted">Inclusive of making charges{price.extrasTotal > 0 ? ", diamond / other charges" : ""} and 3% GST · at today&apos;s rate</p>
           </div>
+
+          {product.in_stock && product.stock_qty != null && product.stock_qty <= 3 && (
+            <p className="text-sm font-semibold text-red-700">Only {product.stock_qty} left in stock</p>
+          )}
 
           <div className="flex flex-wrap gap-3">
             <AddToCartButton slug={product.slug} inStock={product.in_stock} />

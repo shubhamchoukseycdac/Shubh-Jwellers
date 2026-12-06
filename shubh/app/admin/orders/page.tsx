@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { revalidateSite } from "@/lib/admin";
 import { inr } from "@/lib/pricing";
 import { supabase } from "@/lib/supabase";
+import { toast } from "@/lib/toast";
 
 const STATUSES = ["pending", "paid", "failed", "shipped", "delivered", "cancelled"];
 
@@ -10,6 +11,7 @@ export default function OrdersAdmin() {
   const [orders, setOrders] = useState<any[] | null>(null);
   const [filter, setFilter] = useState("all");
   const [error, setError] = useState("");
+  const [imgs, setImgs] = useState<Record<string, string>>({}); // product id -> main photo
 
   const load = useCallback(async () => {
     const { data, error } = await supabase().from("orders")
@@ -17,6 +19,14 @@ export default function OrdersAdmin() {
       .order("created_at", { ascending: false }).limit(200);
     if (error) setError(error.message);
     setOrders(data ?? []);
+    // main photo of every product in these orders (one extra query, no join needed)
+    const ids = [...new Set((data ?? []).flatMap((o: any) => o.order_items.map((i: any) => i.product_id)).filter(Boolean))] as string[];
+    if (ids.length) {
+      const { data: pi } = await supabase().from("product_images").select("product_id, url, sort_order").in("product_id", ids).order("sort_order");
+      const m: Record<string, string> = {};
+      (pi ?? []).forEach((x: any) => { if (!m[x.product_id]) m[x.product_id] = x.url; });
+      setImgs(m);
+    }
   }, []);
   useEffect(() => { load(); }, [load]);
 
@@ -25,15 +35,17 @@ export default function OrdersAdmin() {
     const patch: Record<string, unknown> = { status };
     if (status === "delivered" && !order?.delivered_at) patch.delivered_at = new Date().toISOString(); // starts the 7-day return window
     const { error } = await supabase().from("orders").update(patch).eq("id", id);
-    if (error) return setError(error.message);
+    if (error) return toast.error(error.message);
+    toast.success(`Order #${id.slice(0, 8).toUpperCase()} marked ${status}.`);
 
     // A cancelled sale: offer to put the pieces back on the shop
     if (status === "cancelled" && order?.status === "paid") {
       const ids = (order.order_items as any[]).map((i) => i.product_id).filter(Boolean);
       if (ids.length && confirm("Order cancelled. Put these pieces back in stock?")) {
-        const { error: e2 } = await supabase().from("products").update({ in_stock: true }).in("id", ids);
-        if (e2) setError(e2.message);
-        else await revalidateSite();
+        let { error: e2 } = await supabase().rpc("restore_stock", { ids });
+        if (e2) ({ error: e2 } = await supabase().from("products").update({ in_stock: true }).in("id", ids)); // SQL not run yet
+        if (e2) toast.error(e2.message);
+        else { toast.success("Pieces are back in stock."); await revalidateSite(); }
       }
     }
     load();
@@ -41,7 +53,8 @@ export default function OrdersAdmin() {
 
   const setReturn = async (id: string, patch: { status?: string; admin_note?: string }) => {
     const { error } = await supabase().from("return_requests").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", id);
-    if (error) return setError(error.message);
+    if (error) return toast.error(error.message);
+    toast.success("Return updated.");
     load();
   };
 
@@ -73,7 +86,14 @@ export default function OrdersAdmin() {
             </div>
             <ul className="mt-3 text-sm">
               {o.order_items.map((i: any, k: number) => (
-                <li key={k} className="flex justify-between py-1"><span>{i.name} <span className="text-muted">· {i.karat}K · {Number(i.weight_g)} g</span></span><span className="tabular-nums">{inr(Number(i.total))}</span></li>
+                <li key={k} className="flex items-center gap-3 py-1.5">
+                  <span className="h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-line bg-cream">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    {imgs[i.product_id] ? <img src={imgs[i.product_id]} alt={i.name} className="h-full w-full object-cover" /> : <span className="grid h-full w-full place-items-center text-[10px] text-muted">No photo</span>}
+                  </span>
+                  <span className="min-w-0 flex-1">{i.name} <span className="text-muted">· {i.karat}K · {Number(i.weight_g)} g</span></span>
+                  <span className="tabular-nums">{inr(Number(i.total))}</span>
+                </li>
               ))}
             </ul>
             <div className="mt-3 rounded-xl bg-cream p-3 text-xs leading-relaxed">

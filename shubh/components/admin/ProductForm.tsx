@@ -7,6 +7,7 @@ import { BUCKET, compressImage, revalidateSite, slugify, storagePathFromUrl } fr
 import { calculatePrice, inr } from "@/lib/pricing";
 import { announce } from "@/lib/announce";
 import { supabase } from "@/lib/supabase";
+import { toast } from "@/lib/toast";
 import { KARATS, type ChargeKind } from "@/lib/types";
 
 interface Opt { id: string; name: string; section_id?: string }
@@ -33,7 +34,7 @@ export default function ProductForm({ id }: { id?: string }) {
   const [f, setF] = useState({
     name: "", slug: "", description: "", section_id: "", type_id: "",
     karat: "22", weight_g: "", making_charge_pct: "10",
-    featured: false, in_stock: true, active: true,
+    featured: false, in_stock: true, active: true, stock_qty: "",
   });
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((p) => ({ ...p, [k]: v }));
 
@@ -56,6 +57,7 @@ export default function ProductForm({ id }: { id?: string }) {
             section_id: p.section_id, type_id: p.type_id, karat: String(p.karat),
             weight_g: String(p.weight_g), making_charge_pct: String(p.making_charge_pct),
             featured: p.featured, in_stock: p.in_stock, active: p.active,
+            stock_qty: p.stock_qty == null ? "" : String(p.stock_qty),
           });
           const { data: im } = await sb.from("product_images").select("id, url, sort_order").eq("product_id", id).order("sort_order");
           setImages((im ?? []) as Img[]);
@@ -111,11 +113,13 @@ export default function ProductForm({ id }: { id?: string }) {
     if (!(Number(f.weight_g) > 0)) return setError("Enter the weight in grams.");
     setBusy(true);
     const sb = supabase();
+    const qty = f.stock_qty.trim() === "" ? null : Math.max(0, Math.floor(Number(f.stock_qty)));
+    if (qty !== null && !Number.isFinite(qty)) { setBusy(false); return setError("Quantity must be a whole number, or leave it empty."); }
     const row = {
       name: f.name.trim(), slug: f.slug.trim(), description: f.description.trim() || null,
       section_id: f.section_id, type_id: f.type_id, karat: Number(f.karat),
       weight_g: Number(f.weight_g), making_charge_pct: Number(f.making_charge_pct) || 0,
-      featured: f.featured, in_stock: f.in_stock, active: f.active,
+      featured: f.featured, in_stock: f.in_stock && qty !== 0, active: f.active, stock_qty: qty,
     };
 
     let productId = id;
@@ -159,9 +163,11 @@ export default function ProductForm({ id }: { id?: string }) {
     if (failures.length) {
       setFiles([]);
       setError(`Product saved, but some images failed: ${failures.join("; ")}`);
+      toast.error("Product saved, but some photos did not upload.");
       if (!id) router.replace(`/admin/products/${productId}`);
       return;
     }
+    toast.success(id ? `Saved "${row.name}". The change is live on the store.` : `"${row.name}" added to the store.`);
     router.push("/admin/products");
   };
 
@@ -213,6 +219,14 @@ export default function ProductForm({ id }: { id?: string }) {
             <input className="field mt-1" type="number" min="0" max="100" step="0.01" required value={f.making_charge_pct} onChange={(e) => set("making_charge_pct", e.target.value)} />
           </label>
         </div>
+
+        <label className="block text-sm font-medium">Quantity in stock <span className="font-normal text-muted">(optional)</span>
+          <input className="field mt-1 max-w-[12rem]" type="number" min="0" step="1" inputMode="numeric" placeholder="e.g. 5" value={f.stock_qty} onChange={(e) => set("stock_qty", e.target.value)} />
+          <span className="mt-1 block text-xs font-normal text-muted">
+            Enter how many you have. Each sale takes one off, and the product turns “Out of stock” by itself at 0.
+            Leave empty for a one-of-a-kind piece (it goes out of stock after one sale).
+          </span>
+        </label>
 
         <div className="flex flex-wrap gap-5 text-sm">
           {([["featured", "Featured on home"], ["in_stock", "In stock"], ["active", "Visible in shop"]] as const).map(([k, label]) => (

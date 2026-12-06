@@ -22,9 +22,9 @@ export default function CategoryTabs({ sections, types }: { sections: Section[];
         ))}
       </div>
       <div className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-4">
-        {list.map((t) => (
-          <Link key={t.slug} href={`/shop?section=${t.section_slug}&type=${t.slug}`} className="group text-center">
-            <div className="aspect-[4/5] overflow-hidden rounded-2xl border border-line bg-cream shadow-sm transition duration-500 group-hover:-translate-y-1 group-hover:shadow-xl">
+        {list.map((t, i) => (
+          <Link key={`${active}-${t.slug}`} href={`/shop?section=${t.section_slug}&type=${t.slug}`} className="tile-in group text-center" style={{ animationDelay: `${i * 70}ms` }}>
+            <div className="card-glow aspect-[4/5] overflow-hidden rounded-2xl border border-line bg-cream shadow-sm transition duration-500 group-hover:-translate-y-1">
               <TypeThumb type={t} className="transition duration-700 group-hover:scale-105" />
             </div>
             <p className="mt-3 font-serif text-xl font-semibold uppercase tracking-wide group-hover:text-maroon">{t.name}</p>

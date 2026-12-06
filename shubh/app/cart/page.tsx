@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import BrandLoader from "@/components/BrandLoader";
 import { Trash2 } from "lucide-react";
@@ -11,21 +11,43 @@ import type { Karat } from "@/lib/types";
 
 interface Quote { items: QuoteItem[]; unavailable: string[]; total: number }
 
+const CACHE = "shubh-cart-quote";
+
 export default function CartPage() {
   const cart = useCart();
   const key = cart.slugs.join(",");
-  const [quote, setQuote] = useState<Quote | null>(null);
+  const [fetched, setFetched] = useState<Quote | null>(null);
+  const first = useRef(true);
 
   useEffect(() => {
-    if (!cart.slugs.length) { setQuote({ items: [], unavailable: [], total: 0 }); return; }
+    if (!cart.slugs.length) { setFetched({ items: [], unavailable: [], total: 0 }); return; }
+    // Show the last prices straight away (they refresh in the background), so opening the cart is instant.
+    if (first.current) {
+      try { const c = JSON.parse(sessionStorage.getItem(CACHE) ?? "null"); if (c?.items) setFetched(c); } catch {}
+    }
+    // Removing an item never needs the server; only a newly added piece does.
+    const known = first.current ? new Set<string>() : new Set([...(fetched?.items ?? []).map((i) => i.slug), ...(fetched?.unavailable ?? [])]);
+    first.current = false;
+    if (cart.slugs.every((s) => known.has(s))) return;
     let live = true;
     fetch("/api/cart/quote", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ slugs: cart.slugs }),
-    }).then((r) => r.json()).then((q) => live && setQuote(q)).catch(() => live && setQuote({ items: [], unavailable: [], total: 0 }));
+    }).then((r) => r.json()).then((q) => {
+      if (!live) return;
+      setFetched(q);
+      try { sessionStorage.setItem(CACHE, JSON.stringify(q)); } catch {}
+    }).catch(() => live && setFetched((f) => f ?? { items: [], unavailable: [], total: 0 }));
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
+
+  // What is on screen always follows the cart immediately, even before the server answers.
+  const quote = useMemo<Quote | null>(() => {
+    if (!fetched) return null;
+    const items = fetched.items.filter((i) => cart.slugs.includes(i.slug));
+    return { items, unavailable: fetched.unavailable.filter((s) => cart.slugs.includes(s)), total: items.reduce((a, i) => a + i.price.total, 0) };
+  }, [fetched, key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!quote) return <BrandLoader label="Loading your cart" />;
 

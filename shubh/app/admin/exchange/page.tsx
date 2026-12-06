@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { revalidateSite } from "@/lib/admin";
 import { friendlyError, supabase } from "@/lib/supabase";
+import { toast } from "@/lib/toast";
 
 interface Store { id: string; city: string; name: string; address: string | null; phone: string | null; active: boolean; sort_order: number }
 
@@ -22,19 +23,19 @@ export default function StoresAdmin() {
     setRows((r) => r.map((x) => (x.id === id ? { ...x, ...p } : x)));
     const { error } = await supabase().from("stores").update(p).eq("id", id);
     if (error) return setError(friendlyError(error.message));
-    setError(""); revalidateSite();
+    setError(""); toast.success("Saved. The change is live on the store."); revalidateSite();
   };
   const add = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!city.trim()) return;
     const { error } = await supabase().from("stores").insert({ city: city.trim(), name: `Shubh Jewellers, ${city.trim()}`, sort_order: rows.length + 1 });
     if (error) return setError(friendlyError(error.message));
-    setCity(""); load(); revalidateSite();
+    setCity(""); toast.success("Store added. Fill in its address and phone."); load(); revalidateSite();
   };
   const del = async (s: Store) => {
     if (!confirm(`Remove the ${s.city} store?`)) return;
     await supabase().from("stores").delete().eq("id", s.id);
-    revalidateSite(); load();
+    toast.success("Deleted."); revalidateSite(); load();
   };
 
   return (

@@ -1,5 +1,5 @@
 "use client";
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import { track } from "@/lib/track";
 
 // Each jewellery piece is unique, so the cart is just a list of product slugs.
@@ -14,7 +14,7 @@ const write = (v: string[]) => {
   try { localStorage.setItem(KEY, JSON.stringify(v)); } catch {}
   listeners.forEach((l) => l());
 };
-const snapshot = () => JSON.stringify(read());
+const snapshot = () => { try { return localStorage.getItem(KEY) ?? "[]"; } catch { return "[]"; } }; // a plain string compares by value
 const subscribe = (cb: () => void) => {
   listeners.add(cb);
   window.addEventListener("storage", cb);
@@ -22,7 +22,8 @@ const subscribe = (cb: () => void) => {
 };
 
 export function useCart() {
-  const slugs = JSON.parse(useSyncExternalStore(subscribe, snapshot, () => "[]")) as string[];
+  const raw = useSyncExternalStore(subscribe, snapshot, () => "[]");
+  const slugs = useMemo(() => { try { return JSON.parse(raw) as string[]; } catch { return []; } }, [raw]);
   return {
     slugs,
     count: slugs.length,

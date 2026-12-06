@@ -1,4 +1,4 @@
-import { getGoldRates, getProduct } from "./data";
+import { getGoldRates, getProductsBySlugs } from "./data";
 import { priceOf } from "./pricing";
 import type { PriceBreakup } from "./types";
 
@@ -21,11 +21,13 @@ export interface QuoteItem {
  */
 export async function quoteItems(slugs: string[]) {
   const unique = [...new Set(slugs)].slice(0, 20);
-  const gold = await getGoldRates();
+  // one query for all items, in parallel with the gold rate (it used to be one round trip per item)
+  const [gold, found] = await Promise.all([getGoldRates(), getProductsBySlugs(unique)]);
+  const bySlug = new Map(found.map((p) => [p.slug, p]));
   const items: QuoteItem[] = [];
   const unavailable: string[] = [];
   for (const slug of unique) {
-    const p = await getProduct(slug);
+    const p = bySlug.get(slug);
     if (!p || !p.in_stock) { unavailable.push(slug); continue; }
     items.push({
       product_id: p.id, slug: p.slug, type_slug: p.type_slug, name: p.name, karat: p.karat, weight_g: p.weight_g,

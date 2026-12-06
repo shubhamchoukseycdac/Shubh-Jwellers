@@ -26,8 +26,10 @@ let loadedFor: string | null | undefined;
 async function loadFromDb(uid: string) {
   const sb = supabase();
   const [items, cols, links] = await Promise.all([
-    sb.from("wishlist_items").select("product_slug, created_at").order("created_at", { ascending: false }),
-    sb.from("wishlist_collections").select("id, name").order("created_at"),
+    // Always ask for THIS customer's rows. An admin account is allowed to read everyone's wishlists,
+    // so without these filters an admin saw other customers' hearts and could never remove them.
+    sb.from("wishlist_items").select("product_slug, created_at").eq("user_id", uid).order("created_at", { ascending: false }),
+    sb.from("wishlist_collections").select("id, name").eq("user_id", uid).order("created_at"),
     sb.from("wishlist_collection_items").select("collection_id, product_slug"),
   ]);
   let slugs = ((items.data ?? []) as any[]).map((r) => String(r.product_slug));
@@ -38,7 +40,8 @@ async function loadFromDb(uid: string) {
     slugs = [...local, ...slugs];
     writeLocal([]);
   }
-  const linkRows = (links.data ?? []) as any[];
+  const mine = new Set(((cols.data ?? []) as any[]).map((c) => String(c.id)));
+  const linkRows = ((links.data ?? []) as any[]).filter((l) => mine.has(String(l.collection_id)));
   const collections = ((cols.data ?? []) as any[]).map((c) => ({
     id: String(c.id), name: String(c.name),
     slugs: linkRows.filter((l) => l.collection_id === c.id).map((l) => String(l.product_slug)),
@@ -80,9 +83,12 @@ export async function unlike(slug: string) {
   const u = peekUser();
   if (u) {
     const sb = supabase();
-    await sb.from("wishlist_items").delete().eq("user_id", u.id).eq("product_slug", slug);
     const ids = state.collections.map((c) => c.id);
-    if (ids.length) await sb.from("wishlist_collection_items").delete().in("collection_id", ids).eq("product_slug", slug);
+    // both deletes at once, in the background; the screen has already updated
+    void Promise.all([
+      sb.from("wishlist_items").delete().eq("user_id", u.id).eq("product_slug", slug),
+      ids.length ? sb.from("wishlist_collection_items").delete().in("collection_id", ids).eq("product_slug", slug) : null,
+    ]).catch(() => undefined);
   } else writeLocal(state.slugs);
 }
 
@@ -116,3 +122,17 @@ export async function deleteCollection(id: string) {
 
 export const openSheet = (slug: string) => set({ sheet: slug });
 export const closeSheet = () => set({ sheet: null });
+
+/**
+ * Hearts for pieces that were deleted or hidden no longer count (or show). Kept in memory only,
+ * so a piece that comes back in the shop is still in the customer's saved list.
+ */
+export function reconcile(valid: string[]) {
+  if (!state.ready || !valid.length) return;
+  const ok = new Set(valid);
+  if (state.slugs.every((s) => ok.has(s)) && state.collections.every((c) => c.slugs.every((s) => ok.has(s)))) return;
+  set({
+    slugs: state.slugs.filter((s) => ok.has(s)),
+    collections: state.collections.map((c) => ({ ...c, slugs: c.slugs.filter((s) => ok.has(s)) })),
+  });
+}

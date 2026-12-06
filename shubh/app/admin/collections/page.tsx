@@ -4,6 +4,7 @@ import { Trash2 } from "lucide-react";
 import { announce } from "@/lib/announce";
 import { revalidateSite, slugify } from "@/lib/admin";
 import { friendlyError, supabase } from "@/lib/supabase";
+import { toast } from "@/lib/toast";
 import ImageField from "@/components/admin/ImageField";
 import ProductPicker, { type PickProduct } from "@/components/admin/ProductPicker";
 
@@ -36,7 +37,7 @@ export default function CollectionsAdmin() {
     const { ids, ...db } = p as any;
     const { error } = await supabase().from("collections").update(db).eq("id", id);
     if (error) return setError(friendlyError(error.message));
-    setError(""); revalidateSite();
+    setError(""); toast.success("Saved. The change is live on the store."); revalidateSite();
   };
   const setIds = async (c: Col, ids: string[]) => {
     setRows((r) => r.map((x) => (x.id === c.id ? { ...x, ids } : x)));
@@ -46,6 +47,7 @@ export default function CollectionsAdmin() {
       const { error } = await sb.from("collection_products").insert(ids.map((product_id, i) => ({ collection_id: c.id, product_id, sort_order: i })));
       if (error) return setError(friendlyError(error.message));
     }
+    toast.success("Saved. The change is live on the store.");
     revalidateSite();
   };
   const add = async (e: React.FormEvent) => {
@@ -53,12 +55,12 @@ export default function CollectionsAdmin() {
     if (!name.trim()) return;
     const { error } = await supabase().from("collections").insert({ name: name.trim(), slug: slugify(name), sort_order: rows.length + 1 });
     if (error) return setError(friendlyError(error.message));
-    setName(""); load();
+    setName(""); toast.success("Collection added."); load();
   };
   const del = async (c: Col) => {
     if (!confirm(`Delete collection "${c.name}"? The products stay.`)) return;
     await supabase().from("collections").delete().eq("id", c.id);
-    revalidateSite(); load();
+    toast.success("Deleted."); revalidateSite(); load();
   };
 
   return (

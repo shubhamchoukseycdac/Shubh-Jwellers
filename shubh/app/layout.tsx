@@ -7,9 +7,11 @@ import DemoBanner from "@/components/DemoBanner";
 import Footer from "@/components/Footer";
 import GoldRateBar from "@/components/GoldRateBar";
 import Header from "@/components/Header";
+import LikedPopup from "@/components/LikedPopup";
 import NavProgress from "@/components/NavProgress";
+import WishlistReconcile from "@/components/WishlistReconcile";
 import WishlistSheet from "@/components/WishlistSheet";
-import { getGoldRates, getSections, getTypes } from "@/lib/data";
+import { getGoldRates, getProductSlugs, getSections, getTypes } from "@/lib/data";
 
 // Fonts are downloaded at build time and served from our own domain, so they never block rendering.
 const serif = Cormorant_Garamond({ subsets: ["latin"], weight: ["500", "600", "700"], variable: "--font-cormorant", display: "swap" });
@@ -27,7 +29,7 @@ export const viewport: Viewport = { themeColor: "#6e1530" };
 export const revalidate = 300; // refresh gold rate + products every 5 minutes (admin saves refresh instantly)
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [gold, sections, types] = await Promise.all([getGoldRates(), getSections(), getTypes()]);
+  const [gold, sections, types, slugs] = await Promise.all([getGoldRates(), getSections(), getTypes(), getProductSlugs()]);
   return (
     <html lang="en" className={`${serif.variable} ${sans.variable}`}>
       <head>
@@ -41,6 +43,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <main>{children}</main>
         <Footer sections={sections} />
         <WishlistSheet />
+        <WishlistReconcile slugs={slugs} />
+        <LikedPopup />
         <ConsentBanner />
       </body>
     </html>

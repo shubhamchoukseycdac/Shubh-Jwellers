@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
 import { revalidateSite } from "@/lib/admin";
 import { friendlyError, supabase } from "@/lib/supabase";
+import { toast } from "@/lib/toast";
 import ImageField from "@/components/admin/ImageField";
 
 interface Banner {
@@ -47,6 +48,7 @@ export default function BannersAdmin() {
     const { error } = await supabase().from("banners").update(patch).eq("id", id);
     if (error) return setError(friendlyError(error.message));
     setError("");
+    toast.success("Banner saved.");
     revalidateSite();
   };
   const add = async () => {
@@ -57,7 +59,7 @@ export default function BannersAdmin() {
   const del = async (b: Banner) => {
     if (!confirm("Delete this banner?")) return;
     await supabase().from("banners").delete().eq("id", b.id);
-    revalidateSite(); load();
+    toast.success("Banner deleted."); revalidateSite(); load();
   };
   const move = async (i: number, d: -1 | 1) => {
     const a = rows[i], b = rows[i + d];

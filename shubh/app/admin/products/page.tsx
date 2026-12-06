@@ -5,18 +5,22 @@ import { Plus } from "lucide-react";
 import { BUCKET, revalidateSite, storagePathFromUrl } from "@/lib/admin";
 import { calculatePrice, inr } from "@/lib/pricing";
 import { supabase } from "@/lib/supabase";
+import { toast } from "@/lib/toast";
+import DangerDialog from "@/components/admin/DangerDialog";
 
 export default function ProductsAdmin() {
   const [rows, setRows] = useState<any[] | null>(null);
   const [rates, setRates] = useState<Record<number, number>>({});
   const [error, setError] = useState("");
   const [q, setQ] = useState("");
+  const [doomed, setDoomed] = useState<any | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const load = useCallback(async () => {
     const sb = supabase();
     const [p, r] = await Promise.all([
       sb.from("products")
-        .select("id, slug, name, karat, weight_g, making_charge_pct, featured, in_stock, active, sections(name), jewelry_types(name), product_images(url, sort_order), product_charges(amount)")
+        .select("id, slug, name, karat, weight_g, making_charge_pct, featured, in_stock, stock_qty, active, sections(name), jewelry_types(name), product_images(url, sort_order), product_charges(amount)")
         .order("created_at", { ascending: false }),
       sb.from("latest_gold_rates").select("karat, rate_per_gram"),
     ]);
@@ -30,18 +34,22 @@ export default function ProductsAdmin() {
 
   const toggle = async (id: string, field: "active" | "in_stock", value: boolean) => {
     const { error } = await supabase().from("products").update({ [field]: value }).eq("id", id);
-    if (error) return setError(error.message);
+    if (error) return toast.error(error.message);
+    toast.success(field === "active" ? (value ? "Now visible in the shop." : "Hidden from the shop.") : (value ? "Marked in stock." : "Marked out of stock."));
     await revalidateSite();
     load();
   };
 
   const remove = async (row: any) => {
-    if (!confirm(`Delete "${row.name}" permanently? Hide it instead if you may need it again.`)) return;
+    setDeleting(true);
     const sb = supabase();
     const paths = (row.product_images ?? []).map((i: any) => storagePathFromUrl(i.url)).filter(Boolean) as string[];
     const { error } = await sb.from("products").delete().eq("id", row.id);
-    if (error) return setError(error.message);
+    setDeleting(false);
+    if (error) return toast.error(error.message.includes("foreign key") ? "This product is in past orders, so it can't be deleted. Hide it instead (untick Visible)." : error.message);
     if (paths.length) await sb.storage.from(BUCKET).remove(paths);
+    toast.success(`"${row.name}" deleted.`);
+    setDoomed(null);
     await revalidateSite();
     load();
   };
@@ -85,10 +93,13 @@ export default function ProductsAdmin() {
                   <td className="p-3 tabular-nums">{r.karat}K · {Number(r.weight_g)} g · {Number(r.making_charge_pct)}%</td>
                   <td className="p-3 font-medium tabular-nums">{rate ? inr(calculatePrice(Number(r.weight_g), rate, Number(r.making_charge_pct), (r.product_charges ?? []).map((c: any) => ({ kind: "other" as const, label: "", amount: Number(c.amount) }))).total) : "–"}</td>
                   <td className="p-3"><input type="checkbox" aria-label="Visible in shop" checked={r.active} onChange={(e) => toggle(r.id, "active", e.target.checked)} /></td>
-                  <td className="p-3"><input type="checkbox" aria-label="In stock" checked={r.in_stock} onChange={(e) => toggle(r.id, "in_stock", e.target.checked)} /></td>
+                  <td className="p-3">
+                    <label className="flex items-center gap-2"><input type="checkbox" aria-label="In stock" checked={r.in_stock} onChange={(e) => toggle(r.id, "in_stock", e.target.checked)} />
+                      <span className={`text-xs ${r.stock_qty != null && r.stock_qty <= 2 ? "font-semibold text-red-700" : "text-muted"}`}>{r.stock_qty == null ? "1 piece" : `${r.stock_qty} left`}</span></label>
+                  </td>
                   <td className="whitespace-nowrap p-3 text-right">
                     <Link href={`/admin/products/${r.id}`} className="mr-3 text-maroon underline">Edit</Link>
-                    <button onClick={() => remove(r)} className="text-red-700 underline">Delete</button>
+                    <button onClick={() => setDoomed(r)} className="text-red-700 underline">Delete</button>
                   </td>
                 </tr>
               );
@@ -96,6 +107,12 @@ export default function ProductsAdmin() {
           </tbody>
         </table>
       </div>
+
+      <DangerDialog open={!!doomed} title={`Delete "${doomed?.name}"?`} confirmWord="DELETE" confirmLabel="Delete product permanently"
+        busy={deleting} onCancel={() => setDoomed(null)} onConfirm={() => remove(doomed)}>
+        <p className="font-semibold text-red-800">This cannot be undone.</p>
+        <p>The product and all its photos will be removed from the store. If you may sell it again, close this and untick <b>Visible</b> instead.</p>
+      </DangerDialog>
     </div>
   );
 }

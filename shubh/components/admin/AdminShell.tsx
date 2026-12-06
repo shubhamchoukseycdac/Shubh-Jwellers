@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import Toaster from "./Toaster";
 import { friendlyError, hasSupabase, keyProblem, supabase } from "@/lib/supabase";
 
 type Status = "loading" | "out" | "denied" | "in";
@@ -16,6 +17,7 @@ const NAV = [
   { href: "/admin/banners", label: "Banners" },
   { href: "/admin/collections", label: "Collections" },
   { href: "/admin/home", label: "Home sections" },
+  { href: "/admin/videos", label: "Customer videos" },
   { href: "/admin/exchange", label: "Exchange stores" },
 ];
 
@@ -109,6 +111,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         <button className="btn-ghost" onClick={() => supabase().auth.signOut()}>Sign out</button>
       </div>
       {children}
+      <Toaster />
     </div>
   );
 }

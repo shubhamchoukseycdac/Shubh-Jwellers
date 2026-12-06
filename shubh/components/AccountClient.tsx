@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Bell, Heart, Package, Trash2, User } from "lucide-react";
 import BrandLoader from "./BrandLoader";
 import ProductCard from "./ProductCard";
@@ -15,10 +15,12 @@ import type { GoldRates, JewelryType, Product } from "@/lib/types";
 
 type Tab = "profile" | "wishlist" | "notifications";
 
-export default function AccountClient({ products, gold, types }: { products: Product[]; gold: GoldRates; types: JewelryType[] }) {
+export default function AccountClient({ types }: { types: JewelryType[] }) {
   const user = useUser();
   const sp = useSearchParams();
-  const [tab, setTab] = useState<Tab>((["profile", "wishlist", "notifications"].includes(sp.get("tab") ?? "") ? sp.get("tab") : "profile") as Tab);
+  const router = useRouter();
+  const asked = sp.get("tab");
+  const tab: Tab = asked === "wishlist" || asked === "notifications" ? asked : "profile"; // always follows the address
 
   if (user === undefined) return <BrandLoader />;
   if (!user)
@@ -35,7 +37,7 @@ export default function AccountClient({ products, gold, types }: { products: Pro
     ["wishlist", "Wishlist", <Heart key="w" size={16} />],
     ["notifications", "Notifications", <Bell key="n" size={16} />],
   ];
-  const go = (t: Tab) => { setTab(t); window.history.replaceState(null, "", `/account?tab=${t}`); };
+  const go = (t: Tab) => router.replace(`/account?tab=${t}`, { scroll: false });
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 md:py-10">
@@ -56,7 +58,7 @@ export default function AccountClient({ products, gold, types }: { products: Pro
       </div>
       <div className="mt-6">
         {tab === "profile" && <ProfileTab types={types} />}
-        {tab === "wishlist" && <WishlistTab products={products} gold={gold} />}
+        {tab === "wishlist" && <WishlistTab />}
         {tab === "notifications" && <NotifyTab />}
       </div>
     </div>
@@ -141,8 +143,28 @@ function ProfileTab({ types }: { types: JewelryType[] }) {
 }
 
 // ───────────────────────── Wishlist ─────────────────────────
-function WishlistTab({ products, gold }: { products: Product[]; gold: GoldRates }) {
+function WishlistTab() {
   const w = useWishlist();
+  const [products, setProducts] = useState<Product[]>([]);
+  const [gold, setGold] = useState<GoldRates | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const key = w.slugs.join(",");
+  // Fetch only saved pieces we do not have yet. Removing one never calls the server, so it vanishes at once.
+  useEffect(() => {
+    if (!w.ready) return;
+    const have = new Set(products.map((p) => p.slug));
+    const missing = w.slugs.filter((s) => !have.has(s));
+    if (!missing.length) { setLoaded(true); return; }
+    let live = true;
+    fetch(`/api/wishlist-products?slugs=${encodeURIComponent(missing.join(","))}`).then((r) => r.json()).then((d) => {
+      if (!live) return;
+      setProducts((cur) => { const m = new Map(cur.map((p) => [p.slug, p])); (d.products ?? []).forEach((p: Product) => m.set(p.slug, p)); return [...m.values()]; });
+      if (d.gold) setGold(d.gold);
+      setLoaded(true);
+    }).catch(() => live && setLoaded(true));
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [w.ready, key]);
   const [sel, setSel] = useState<string>("all");
   const [name, setName] = useState("");
   const [err, setErr] = useState("");
@@ -151,7 +173,7 @@ function WishlistTab({ products, gold }: { products: Product[]; gold: GoldRates 
   const slugs = col ? col.slugs : w.slugs;
   const list = slugs.map((s) => by.get(s)).filter((p): p is Product => Boolean(p));
 
-  if (!w.ready) return <BrandLoader label="Loading your wishlist" />;
+  if (!w.ready || !loaded) return <BrandLoader label="Loading your wishlist" />;
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2">
@@ -176,7 +198,7 @@ function WishlistTab({ products, gold }: { products: Product[]; gold: GoldRates 
         <div className="mt-6 grid grid-cols-2 gap-x-3 gap-y-7 md:grid-cols-4 md:gap-x-4">
           {list.map((p) => (
             <div key={p.slug}>
-              <ProductCard product={p} gold={gold} />
+              {gold && <ProductCard product={p} gold={gold} />}
               <button className="mt-1 text-xs text-muted underline" onClick={() => (col ? toggleInCollection(col.id, p.slug, false) : unlike(p.slug))}>
                 {col ? "Remove from collection" : "Remove from wishlist"}
               </button>

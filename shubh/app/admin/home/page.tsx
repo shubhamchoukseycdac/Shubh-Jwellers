@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
 import { revalidateSite, slugify } from "@/lib/admin";
 import { friendlyError, supabase } from "@/lib/supabase";
+import { toast } from "@/lib/toast";
 import ProductPicker, { type PickProduct } from "@/components/admin/ProductPicker";
 
 interface Sec { id: string; slug: string; heading: string; subheading: string | null; kind: string; active: boolean; sort_order: number; ids: string[] }
@@ -40,7 +41,7 @@ export default function HomeSectionsAdmin() {
     const { ids, ...db } = p as any;
     const { error } = await supabase().from("home_sections").update(db).eq("id", id);
     if (error) return setError(friendlyError(error.message));
-    setError(""); revalidateSite();
+    setError(""); toast.success("Saved. The change is live on the store."); revalidateSite();
   };
   const setIds = async (s: Sec, ids: string[]) => {
     setRows((r) => r.map((x) => (x.id === s.id ? { ...x, ids } : x)));
@@ -50,6 +51,7 @@ export default function HomeSectionsAdmin() {
       const { error } = await sb.from("home_section_products").insert(ids.map((product_id, i) => ({ section_id: s.id, product_id, sort_order: i })));
       if (error) return setError(friendlyError(error.message));
     }
+    toast.success("Saved. The change is live on the store.");
     revalidateSite();
   };
   const add = async (e: React.FormEvent) => {
@@ -59,7 +61,7 @@ export default function HomeSectionsAdmin() {
       heading: heading.trim(), slug: slugify(heading) || `section-${Date.now()}`, kind: "products", sort_order: rows.length + 1,
     });
     if (error) return setError(friendlyError(error.message));
-    setHeading(""); load();
+    setHeading(""); toast.success("Section added."); load();
   };
   const move = async (i: number, d: -1 | 1) => {
     const a = rows[i], b = rows[i + d];
@@ -70,7 +72,7 @@ export default function HomeSectionsAdmin() {
   const del = async (s: Sec) => {
     if (!confirm(`Delete the section "${s.heading}"?`)) return;
     await supabase().from("home_sections").delete().eq("id", s.id);
-    revalidateSite(); load();
+    toast.success("Deleted."); revalidateSite(); load();
   };
 
   return (

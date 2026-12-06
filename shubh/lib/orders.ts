@@ -20,10 +20,14 @@ export async function markOrderPaid(orderId: string, paymentId: string) {
   if (error) throw new Error(error.message);
   if (!data?.length) return false; // already processed
 
-  // Each piece is unique: hide it so nobody else buys it.
+  // Take one unit off each sold product. Pieces with a stock quantity go out of stock when it reaches 0;
+  // one-of-a-kind pieces (no quantity) go out of stock straight away so nobody else buys them.
   const { data: items } = await db.from("order_items").select("product_id").eq("order_id", orderId);
   const ids = (items ?? []).map((i) => i.product_id).filter((x): x is string => Boolean(x));
-  if (ids.length) await db.from("products").update({ in_stock: false }).in("id", ids);
+  if (ids.length) {
+    const { error: stockErr } = await db.rpc("consume_stock", { ids });
+    if (stockErr) await db.from("products").update({ in_stock: false }).in("id", ids); // SQL not run yet: old behaviour
+  }
 
   revalidatePath("/", "layout"); // storefront shows "Out of stock" immediately
   return true;

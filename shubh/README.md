@@ -52,6 +52,7 @@ npm run test:pricing # checks the price formula
 1. Create a project at supabase.com.
 2. SQL Editor: run `supabase/schema.sql`, `supabase/orders.sql`, `supabase/seed.sql`, then `supabase/enhancements.sql` (banners, collections, home sections, stores, rate history; safe to run again).
    Then run `supabase/enhancements2.sql` (extra charges, profiles, wishlist collections, activity, notifications, returns; safe to run again).
+   Then run `supabase/enhancements3.sql` (stock quantity, customer videos; safe to run again).
    Optional: `supabase/demo_gold_history.sql` fills a year of made-up gold rates so the rate chart has data.
 3. Copy `.env.example` to `.env.local` and add the project URL and anon key.
 4. Authentication: create your user, then run `insert into admins (user_id) values ('<uuid>')`.

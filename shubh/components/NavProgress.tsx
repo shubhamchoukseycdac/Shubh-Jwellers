@@ -20,26 +20,37 @@ export default function NavProgress() {
     return () => clearTimeout(t);
   }, [pathname, search]);
 
+  // Safety net: if the page never changes (a tap that did not navigate), clear the loader after 8 s.
+  useEffect(() => {
+    if (state !== "loading") return;
+    const t = setTimeout(() => setState("idle"), 8000);
+    return () => clearTimeout(t);
+  }, [state]);
+
   // Fast pages never see the loader; a slow one shows it after 350 ms so the screen never looks frozen.
   useEffect(() => {
     if (state !== "loading") { setSlow(false); return; }
-    const t = setTimeout(() => setSlow(true), 350);
+    const t = setTimeout(() => setSlow(true), 400);
     return () => clearTimeout(t);
   }, [state]);
 
   // a link was clicked
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
-      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      const a = (e.target as Element | null)?.closest?.("a");
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const el = e.target as Element | null;
+      // A button, field or heart that sits inside a card's link does not change the page: no loader for those.
+      if (el?.closest?.("button, [role='button'], input, select, textarea, label, [data-no-nav]")) return;
+      const a = el?.closest?.("a");
       if (!a || a.target === "_blank" || a.hasAttribute("download")) return;
       const url = new URL(a.href, location.href);
       if (url.origin !== location.origin) return;
       if (url.pathname === location.pathname && url.search === location.search) return;
       setState("loading");
     };
-    document.addEventListener("click", onClick);
-    return () => document.removeEventListener("click", onClick);
+    // capture phase: Next's <Link> calls preventDefault, which a normal listener would see too late
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
   }, []);
 
   const cls =

@@ -8,7 +8,7 @@ export default function ProductCard({ product, gold }: { product: Product; gold:
   const price = priceOf(product, gold);
   return (
     <Link href={`/product/${product.slug}`} className="group block">
-      <div className="relative aspect-square overflow-hidden rounded-2xl border border-line bg-cream">
+      <div className="card-glow relative aspect-square overflow-hidden rounded-2xl border border-line bg-cream">
         <div className="h-full w-full transition duration-700 group-hover:scale-105">
           <ProductImage product={product} />
         </div>
@@ -21,6 +21,9 @@ export default function ProductCard({ product, gold }: { product: Product; gold:
           {product.karat}K
         </span>
         <div className="absolute right-3 top-3"><WishlistButton slug={product.slug} /></div>
+        {product.in_stock && product.stock_qty != null && product.stock_qty <= 3 && (
+          <span className="absolute inset-x-0 bottom-0 bg-gold/90 py-1.5 text-center text-xs font-medium text-maroon-dark">Only {product.stock_qty} left</span>
+        )}
         {!product.in_stock && (
           <span className="absolute inset-x-0 bottom-0 bg-ink/70 py-1.5 text-center text-xs text-ivory">Out of stock</span>
         )}
