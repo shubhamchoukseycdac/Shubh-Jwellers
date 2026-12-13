@@ -10,6 +10,7 @@ import Header from "@/components/Header";
 import LikedPopup from "@/components/LikedPopup";
 import NavProgress from "@/components/NavProgress";
 import WishlistReconcile from "@/components/WishlistReconcile";
+import NotifyPrompt from "@/components/NotifyPrompt";
 import WishlistSheet from "@/components/WishlistSheet";
 import { getGoldRates, getProductSlugs, getSections, getTypes } from "@/lib/data";
 
@@ -46,6 +47,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <WishlistReconcile slugs={slugs} />
         <LikedPopup />
         <ConsentBanner />
+        <NotifyPrompt />
       </body>
     </html>
   );

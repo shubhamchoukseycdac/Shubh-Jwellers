@@ -110,7 +110,7 @@ export default async function Home() {
         <section className="mt-16 bg-cream/60 py-14">
           <div className="mx-auto max-w-7xl px-4">
             <Reveal>
-              <Heading title="Sona kitna Sona he" sub="Real words from families who chose Shubh." />
+              <Heading title="Customers speak" sub="Real words from families who chose Shubh." />
               <VideoTestimonials videos={videos} />
             </Reveal>
           </div>

@@ -20,7 +20,7 @@ export default function HeaderActions() {
       <Link href="/shop?q=diamond" aria-label="Diamond jewellery" title="Diamond jewellery" className={`${icon} hidden md:grid`}>
         <Gem size={21} strokeWidth={1.6} />
       </Link>
-      <Link href="/exchange" aria-label="Find a store near you" title="Find a store near you" className={`${icon} hidden md:grid`}>
+      <Link href="/stores" aria-label="Find a store near you" title="Find a store near you" className={`${icon} hidden md:grid`}>
         <Store size={21} strokeWidth={1.6} />
       </Link>
       <Link href="/account?tab=wishlist" aria-label={`Wishlist, ${wish.slugs.length} saved`} title="Your wishlist" className={icon}>

@@ -22,6 +22,7 @@ export default function Footer({ sections }: { sections: Section[] }) {
         <div className="text-sm">
           <p className="mb-3 font-semibold text-ivory">Gold</p>
           <ul className="space-y-2">
+            <li><Link href="/stores" className="hover:text-gold-light">Our stores</Link></li>
             <li><Link href="/exchange" className="hover:text-gold-light">Gold exchange</Link></li>
             <li><Link href="/gold-rate" className="hover:text-gold-light">Today&apos;s gold rate</Link></li>
             <li><Link href="/orders" className="hover:text-gold-light">My orders</Link></li>

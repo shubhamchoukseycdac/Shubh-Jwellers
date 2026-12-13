@@ -1,5 +1,20 @@
 import { supabase } from "./supabase";
 
+/** Tells the customer by push that their order shipped or arrived. Returns how many devices were reached. */
+export async function announceOrder(orderId: string, status: "shipped" | "delivered"): Promise<number> {
+  try {
+    const { data } = await supabase().auth.getSession();
+    const token = data.session?.access_token;
+    if (!token) return 0;
+    const res = await fetch("/api/admin/order-notify", {
+      method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ orderId, status }),
+    });
+    const j = await res.json().catch(() => ({}));
+    return Number(j.sent) || 0;
+  } catch { return 0; }
+}
+
 /** Asks the server to notify customers (push / WhatsApp). Only a signed-in admin is allowed to call it. */
 export async function announce(
   kind: "gold_rate" | "new_product" | "new_collection",

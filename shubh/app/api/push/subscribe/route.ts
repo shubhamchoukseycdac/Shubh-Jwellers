@@ -12,6 +12,12 @@ export async function POST(req: Request) {
 
   const user = await userFromRequest(req); // optional: guests may subscribe too
   const db = serviceClient();
+  if (b.link) {
+    // a device subscribed as a guest, then the customer signed in: attach it to the account, keep the topics
+    if (!user) return fail("Sign in first.", 401);
+    const { error: e } = await db.from("push_subscriptions").update({ user_id: user.id }).eq("endpoint", String(sub.endpoint));
+    return e ? fail("Could not save.", 500) : Response.json({ ok: true });
+  }
   let topics: string[] = Array.isArray(b.topics) ? b.topics.filter((t: unknown) => typeof t === "string" && ALLOWED.includes(t)) : ["rates", "new", "offers"];
   if (topics.includes("admin")) {
     const { data } = user ? await db.from("admins").select("user_id").eq("user_id", user.id).maybeSingle() : { data: null };

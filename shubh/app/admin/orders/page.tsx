@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { revalidateSite } from "@/lib/admin";
 import { inr } from "@/lib/pricing";
 import { supabase } from "@/lib/supabase";
+import { announceOrder } from "@/lib/announce";
 import { toast } from "@/lib/toast";
 
 const STATUSES = ["pending", "paid", "failed", "shipped", "delivered", "cancelled"];
@@ -37,6 +38,9 @@ export default function OrdersAdmin() {
     const { error } = await supabase().from("orders").update(patch).eq("id", id);
     if (error) return toast.error(error.message);
     toast.success(`Order #${id.slice(0, 8).toUpperCase()} marked ${status}.`);
+    if (status === "shipped" || status === "delivered") {
+      void announceOrder(id, status).then((n) => n > 0 && toast.success("The customer was notified on their phone."));
+    }
 
     // A cancelled sale: offer to put the pieces back on the shop
     if (status === "cancelled" && order?.status === "paid") {

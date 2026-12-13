@@ -9,6 +9,9 @@ import type { Banner } from "@/lib/types";
  * Full-width auto-rotating banner. Every slide is one big link.
  * Phone: 4:3 box and the mobile image. Laptop and up: 8:3 box and the desktop image.
  */
+/** How long each banner stays before the next one slides in. */
+const AUTO_ROTATE_MS = 30_000; // 30 seconds
+
 export default function HeroCarousel({ slides }: { slides: Banner[] }) {
   const n = slides.length;
   const [i, setI] = useState(0);
@@ -16,11 +19,11 @@ export default function HeroCarousel({ slides }: { slides: Banner[] }) {
   const touchX = useRef<number | null>(null);
   const go = useCallback((d: number) => setI((x) => (x + d + n) % n), [n]);
 
-  // auto-advance every 5.5 s; restarts after any change; stops on hover/touch or reduced motion
+  // auto-advance every 30 s (AUTO_ROTATE_MS); restarts after any change; stops on hover/touch or reduced motion
   useEffect(() => {
     if (n < 2 || paused) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const t = setTimeout(() => setI((x) => (x + 1) % n), 5500);
+    const t = setTimeout(() => setI((x) => (x + 1) % n), AUTO_ROTATE_MS);
     return () => clearTimeout(t);
   }, [n, paused, i]);
 

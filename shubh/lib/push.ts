@@ -40,6 +40,19 @@ export async function enablePush(topics: string[]): Promise<{ ok: boolean; messa
   return res.ok ? { ok: true, message: "Notifications are on for this device." } : { ok: false, message: "Could not save your choice. Please try again." };
 }
 
+/** If this device already allowed notifications as a guest and the customer then signs in, attach it to their account. */
+export async function linkPushToAccount(): Promise<void> {
+  try {
+    const sub = await currentSubscription();
+    const t = await token();
+    if (!sub || !t) return;
+    await fetch("/api/push/subscribe", {
+      method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${t}` },
+      body: JSON.stringify({ subscription: sub.toJSON(), link: true }),
+    });
+  } catch { /* best effort */ }
+}
+
 export async function disablePush(): Promise<void> {
   const sub = await currentSubscription();
   if (!sub) return;

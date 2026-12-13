@@ -116,7 +116,7 @@ export default function Header({ sections, types }: { sections: Section[]; types
             <ul className="p-2 text-[15px] font-medium">
               <li className="mb-2 grid grid-cols-2 gap-2 px-2 pt-1">
                 <Link href="/shop?q=diamond" className="flex items-center justify-center gap-2 rounded-xl bg-cream py-2.5 text-sm text-maroon"><Gem size={17} strokeWidth={1.6} /> Diamond</Link>
-                <Link href="/exchange" className="flex items-center justify-center gap-2 rounded-xl bg-cream py-2.5 text-sm text-maroon"><Store size={17} strokeWidth={1.6} /> Stores</Link>
+                <Link href="/stores" className="flex items-center justify-center gap-2 rounded-xl bg-cream py-2.5 text-sm text-maroon"><Store size={17} strokeWidth={1.6} /> Stores</Link>
               </li>
               <li><Link href="/shop" className="flex items-center gap-3 rounded-xl px-4 py-3 hover:bg-cream"><Gem size={19} strokeWidth={1.5} className="text-gold" /> All Jewellery</Link></li>
               {sections.map((s) => {

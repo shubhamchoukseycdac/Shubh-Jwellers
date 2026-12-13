@@ -1,4 +1,4 @@
-import { inr } from "@/lib/pricing";
+import { goldRateMessage } from "@/lib/rate-message";
 import {
   pushConfigured, resolveRecipients, sendPush, sendWhatsApp, whatsappConfigured,
   type Audience, type Channel, type Message, type Topic,
@@ -26,14 +26,11 @@ export async function POST(req: Request) {
     const { data } = await db.from("gold_history").select("rate_date, r24, r22, r20, r18").order("rate_date", { ascending: false }).limit(2);
     const rows = (data ?? []) as any[];
     if (!rows.length) return fail("No gold rates saved yet.", 404);
-    const now = rows[0], before = rows[1];
-    const diff = before ? Number(now.r22) - Number(before.r22) : 0;
-    const move = !before ? "" : diff === 0 ? "unchanged" : `${diff > 0 ? "up" : "down"} ${inr(Math.abs(diff))}/g`;
-    msg = {
-      title: "Today's gold rate",
-      body: `22K ${inr(Number(now.r22))}/g${move ? ` (${move})` : ""} · 24K ${inr(Number(now.r24))}/g · 18K ${inr(Number(now.r18))}/g`,
-      url: "/gold-rate",
-    };
+    const num = (r: any) => ({ r24: Number(r.r24), r22: Number(r.r22), r20: Number(r.r20), r18: Number(r.r18) });
+    // If today's rate was not re-entered (price unchanged), the newest row is an older day: send it as "steady", not as a stale move.
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+    const stale = String(rows[0].rate_date).slice(0, 10) < today;
+    msg = goldRateMessage(num(rows[0]), stale ? num(rows[0]) : rows[1] ? num(rows[1]) : null);
     topic = "rates";
   } else if (kind === "new_product") {
     const { data } = await db.from("products").select("slug, name, karat, weight_g").eq("slug", str(b.slug, 120)).maybeSingle();
@@ -65,7 +62,7 @@ export async function POST(req: Request) {
 
   const r = await resolveRecipients(audience, topic);
   const reach = { push: channels.includes("push") ? r.pushSubs.length : 0, whatsapp: channels.includes("whatsapp") ? r.whatsapp.length : 0 };
-  if (b.dryRun) return Response.json({ ok: true, reach, pushConfigured, whatsappConfigured });
+  if (b.dryRun) return Response.json({ ok: true, reach, pushConfigured, whatsappConfigured, preview: { title: msg.title, body: msg.body } });
 
   let sentPush = 0, sentWa = 0;
   const notes: string[] = [];

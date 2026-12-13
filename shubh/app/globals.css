@@ -201,3 +201,12 @@ body {
 }
 .vt-arrow:hover { background: rgb(60 60 60 / .85); }
 @media (prefers-reduced-motion: reduce) { .vt-card { transition: none; } }
+
+/* notification prompt */
+@keyframes np-up { from { transform: translateY(40px); opacity: 0 } to { transform: none; opacity: 1 } }
+@keyframes np-in { from { opacity: 0 } to { opacity: 1 } }
+@keyframes np-ring { 0%,60%,100% { transform: rotate(0) } 10% { transform: rotate(16deg) } 20% { transform: rotate(-14deg) } 30% { transform: rotate(10deg) } 40% { transform: rotate(-8deg) } 50% { transform: rotate(4deg) } }
+.np-sheet { animation: np-up .35s cubic-bezier(.2,.8,.2,1) both }
+.np-fade { animation: np-in .25s ease both }
+.np-bell svg { transform-origin: 50% 10%; animation: np-ring 2.6s ease-in-out .5s infinite }
+@media (prefers-reduced-motion: reduce) { .np-sheet, .np-fade, .np-bell svg { animation: none } }

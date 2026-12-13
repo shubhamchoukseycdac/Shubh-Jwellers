@@ -12,7 +12,7 @@ export interface Audience {
   city?: string;
 }
 
-export interface Message { title: string; body: string; url?: string }
+export interface Message { title: string; body: string; url?: string; tag?: string }
 
 export const pushConfigured = Boolean(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY);
 export const whatsappConfigured = Boolean(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_ID && process.env.WHATSAPP_TEMPLATE);
@@ -96,7 +96,7 @@ export async function sendPush(subs: Sub[], m: Message): Promise<number> {
   const mod: any = await import("web-push");
   const wp = mod.default ?? mod;
   wp.setVapidDetails(process.env.VAPID_SUBJECT || "mailto:admin@example.com", process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!, process.env.VAPID_PRIVATE_KEY!);
-  const payload = JSON.stringify({ title: m.title, body: m.body, url: m.url || "/", icon: "/icons/icon-192.png" });
+  const payload = JSON.stringify({ title: m.title, body: m.body, url: m.url || "/", icon: "/icons/icon-192.png", tag: m.tag });
   const dead: string[] = [];
   let sent = 0;
   await inBatches(subs, 25, async (s) => {
@@ -115,6 +115,9 @@ export async function sendPush(subs: Sub[], m: Message): Promise<number> {
  * WhatsApp Business Cloud API. Messages a business starts must use a template that Meta approved:
  * the template needs three variables: {{1}} headline, {{2}} message, {{3}} link.
  */
+/** WhatsApp template variables cannot contain line breaks, so the lines are joined with " | ". */
+const oneLine = (t: string) => t.replace(/\s*\n+\s*/g, " | ").replace(/\s{2,}/g, " ").replace(/( \| )+$/, "").trim();
+
 export async function sendWhatsApp(recipients: { mobile: string }[], m: Message, origin: string): Promise<number> {
   if (!whatsappConfigured || !recipients.length) return 0;
   const url = `https://graph.facebook.com/v21.0/${process.env.WHATSAPP_PHONE_ID}/messages`;
@@ -130,7 +133,7 @@ export async function sendWhatsApp(recipients: { mobile: string }[], m: Message,
           messaging_product: "whatsapp", to: `91${to}`, type: "template",
           template: {
             name: process.env.WHATSAPP_TEMPLATE, language: { code: process.env.WHATSAPP_TEMPLATE_LANG || "en" },
-            components: [{ type: "body", parameters: [m.title, m.body, link].map((text) => ({ type: "text", text: text.slice(0, 900) })) }],
+            components: [{ type: "body", parameters: [m.title, m.body, link].map((text) => ({ type: "text", text: oneLine(text).slice(0, 900) })) }],
           },
         }),
       });

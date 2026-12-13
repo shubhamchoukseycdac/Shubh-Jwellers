@@ -49,17 +49,12 @@ export default function GoldRatePage() {
     const payload = KARATS.map((k) => ({ rate_date: date, karat: k, rate_per_gram: Number(rates[k]) }));
     if (payload.some((p) => !(p.rate_per_gram > 0))) return setMsg({ ok: false, text: "Enter a rate above 0 for every karat." });
     setBusy(true); setMsg(null);
-    // only tell customers when a rate really moved
-    const changed = KARATS.some((k) => {
-      const old = history.find((h) => h.rate_date === date && h.karat === k) ?? history.find((h) => h.karat === k);
-      return !old || Number(old.rate_per_gram) !== Number(rates[k]);
-    });
     const { error } = await supabase().from("gold_rates").upsert(payload, { onConflict: "rate_date,karat" });
     if (error) { setMsg({ ok: false, text: error.message }); toast.error(error.message); }
     else {
       await revalidateSite();
       let text = `Saved rates for ${date}. Every product price is updated.`;
-      if (notify && changed) {
+      if (notify) { // sent even when the rate is unchanged: customers get a "steady today" message
         const r = await announce("gold_rate");
         text += ` ${r.message}`;
       }
@@ -93,10 +88,22 @@ export default function GoldRatePage() {
         <button type="button" className="btn-ghost" onClick={deriveFrom24}>Fill 22K / 20K / 18K from 24K</button>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} />
-          Notify customers who follow gold-rate updates (only if a rate changed)
+          Notify customers who follow gold-rate updates (also when the rate is unchanged)
         </label>
         {msg && <p role="status" className={`text-sm ${msg.ok ? "text-green-800" : "text-red-700"}`}>{msg.text}</p>}
         <button className="btn w-full" disabled={busy}>{busy ? "Saving…" : "Update gold rates"}</button>
+        <button
+          type="button" className="btn-ghost w-full" disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            const r = await announce("gold_rate");
+            setBusy(false);
+            setMsg({ ok: r.ok, text: r.message });
+            (r.ok ? toast.success : toast.error)(r.message);
+          }}
+        >
+          Send today&apos;s rate alert now (without saving)
+        </button>
       </form>
 
       <section>

@@ -10,6 +10,10 @@ self.addEventListener("push", (event) => {
       body: d.body || "",
       icon: d.icon || "/icons/icon-192.png",
       badge: "/icons/icon-192.png",
+      // same tag = the new rate replaces yesterday's instead of piling up
+      tag: d.tag || undefined,
+      renotify: Boolean(d.tag),
+      vibrate: [80, 40, 80],
       data: { url: d.url || "/" },
     }),
   );
